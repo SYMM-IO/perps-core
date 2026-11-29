@@ -1522,7 +1522,7 @@ body.doc-page .doc-article p {
 	}
 }
 
-/* Semantic annotation primitives. Editorial decisions live in annotation-decisions.json. */
+/* Styles for the annotations in docs-annotation-data.js. */
 .doc-annotation-highlight {
 	color: var(--ink);
 	border-radius: 2px 6px 3px 4px;

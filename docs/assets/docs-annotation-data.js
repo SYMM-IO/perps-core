@@ -1,7 +1,5 @@
-// Generated from docs/annotation-decisions.json. Run node docs/check-annotations.mjs --write.
+// Annotations keyed by documentation page. Run node docs/check-annotations.mjs after editing.
 window.__DOC_ANNOTATION_RECORDS__ = {
-	"deployment-guide": [],
-	index: [],
 	"v0.8.5/account-layer": [
 		{
 			id: "v085-market-default-creates-new-va",
@@ -13,11 +11,6 @@ window.__DOC_ANNOTATION_RECORDS__ = {
 			placement: "mark",
 		},
 	],
-	"v0.8.5/accumulated-funding": [],
-	"v0.8.5/adl-close": [],
-	"v0.8.5/affiliate-fees": [],
-	"v0.8.5/aggregated-positions": [],
-	"v0.8.5/batch-positions": [],
 	"v0.8.5/clearing-house": [
 		{
 			id: "v085-clearinghouse-repeatable-intermediate-steps",
@@ -29,14 +22,6 @@ window.__DOC_ANNOTATION_RECORDS__ = {
 			placement: "mark",
 		},
 	],
-	"v0.8.5/cross-mode-liquidation-settlement": [],
-	"v0.8.5/cross-party-b": [],
-	"v0.8.5/custom-quote-data": [],
-	"v0.8.5/event-changelog": [],
-	"v0.8.5/express-deposit": [],
-	"v0.8.5/external-transfer": [],
-	"v0.8.5/hook-system": [],
-	"v0.8.5/index": [],
 	"v0.8.5/instant-layer-overview": [
 		{
 			id: "v085-signed-operation-no-cancellation",
@@ -48,11 +33,6 @@ window.__DOC_ANNOTATION_RECORDS__ = {
 			placement: "mark",
 		},
 	],
-	"v0.8.5/instant-layer-partyb-integration": [],
-	"v0.8.5/instant-layer-service-integration": [],
-	"v0.8.5/liquidation-escrow": [],
-	"v0.8.5/liquidation-insurance": [],
-	"v0.8.5/migration": [],
 	"v0.8.5/muon-keys": [
 		{
 			id: "v085-muon-permissions-survive-key-removal",
@@ -64,15 +44,6 @@ window.__DOC_ANNOTATION_RECORDS__ = {
 			placement: "mark",
 		},
 	],
-	"v0.8.5/oracle-less-trading": [],
-	"v0.8.5/pledge": [],
-	"v0.8.5/role-admin-system": [],
-	"v0.8.5/safe-deallocate": [],
-	"v0.8.5/setup-task": [],
-	"v0.8.5/soft-liquidation": [],
-	"v0.8.5/symbol-types": [],
-	"v0.8.5/two-step-ownership": [],
-	"v0.8.5/va-lifecycle-hooks": [],
 	"v0.8.5/virtual-funds": [
 		{
 			id: "v085-virtual-deposit-event-collateral-scale",
@@ -84,7 +55,6 @@ window.__DOC_ANNOTATION_RECORDS__ = {
 			placement: "mark",
 		},
 	],
-	"v0.8.5/withdraw-system": [],
 	"v0.8.6/account-layer-ownership-delegation": [
 		{
 			id: "v086-transfer-surviving-delegations",
@@ -95,7 +65,6 @@ window.__DOC_ANNOTATION_RECORDS__ = {
 			placement: "mark",
 		},
 	],
-	"v0.8.6/accountlayer-behavior-changes": [],
 	"v0.8.6/accountlayer-callback-liveness": [
 		{
 			id: "v086-callback-atomic-facet-upgrade",
@@ -129,8 +98,6 @@ window.__DOC_ANNOTATION_RECORDS__ = {
 			placement: "mark",
 		},
 	],
-	"v0.8.6/balance-change-event-cleanup": [],
-	"v0.8.6/bound-mode-unified-settlement": [],
 	"v0.8.6/close-settlement-netting": [
 		{
 			id: "v086-compare-single-and-cross-quote-netting",
@@ -160,12 +127,6 @@ window.__DOC_ANNOTATION_RECORDS__ = {
 			placement: "mark",
 		},
 	],
-	"v0.8.6/cross-partyb-liquidation-reserve": [],
-	"v0.8.6/delegation-account-scope": [],
-	"v0.8.6/diamond-owner-getter": [],
-	"v0.8.6/diamond-role-management": [],
-	"v0.8.6/explicit-clearing-house-settlements": [],
-	"v0.8.6/express-deposit-removal": [],
 	"v0.8.6/express-withdrawal-system-design": [
 		{
 			id: "v086-express-repay-affiliate-debt-only",
@@ -177,7 +138,6 @@ window.__DOC_ANNOTATION_RECORDS__ = {
 			placement: "mark",
 		},
 	],
-	"v0.8.6/force-close-request-binding": [],
 	"v0.8.6/gasless-layer": [
 		{
 			id: "v086-gasless-core-fee-source",
@@ -207,17 +167,14 @@ window.__DOC_ANNOTATION_RECORDS__ = {
 			placement: "mark",
 		},
 	],
-	"v0.8.6/index": [],
-	"v0.8.6/instant-layer-authorization-scope": [],
-	"v0.8.6/instant-layer-batch-delegation-grant": [],
-	"v0.8.6/instant-layer-upgradeability": [
+	"v0.8.6/instant-layer-batch-delegation-grant": [
 		{
 			id: "v086-instant-diamond-initial-redeployment",
 			form: "underline",
 			sourceQuote:
-				"InstantLayer is now an upgradeable EIP-2535 diamond so future code updates can keep the same address and existing delegations. Previously, every code update required deploying a new instance, leaving users’ delegations on the old contract and requiring them to grant permissions again. That would interrupt our take-profit and stop-loss (TP/SL) services, which rely on InstantLayer delegations, and leave users’ session keys without permissions on the replacement. Moving to the diamond still requires a one-time redeployment, so we added a MigrationFacet with migrateDelegations to let an authorized migrator copy selected active delegations from the old layer, preserving their expiry and any pending revocation ETA.",
+				"The v0.8.6 InstantLayer is an EIP-2535 diamond. Facet upgrades can keep its address and preserve the delegations used by take-profit and stop-loss (TP/SL) services and session keys. Moving from the legacy monolith still requires a one-time redeployment. Follow the InstantLayer replacement runbook to deploy and wire the diamond.",
 			targetQuote: "still requires a one-time redeployment",
-			sectionId: "full-document",
+			sectionId: "migrate-delegations",
 			placement: "mark",
 		},
 	],
@@ -245,7 +202,6 @@ window.__DOC_ANNOTATION_RECORDS__ = {
 			placement: "mark",
 		},
 	],
-	"v0.8.6/liquidation-dispute-resolution-guards": [],
 	"v0.8.6/liquidation-funding-observability": [
 		{
 			id: "v086-liquidation-pnl-residual-not-scaled",
@@ -257,12 +213,6 @@ window.__DOC_ANNOTATION_RECORDS__ = {
 			placement: "mark",
 		},
 	],
-	"v0.8.6/liquidation-funding-snapshot-fix": [],
-	"v0.8.6/liquidation-settlement-plan": [],
-	"v0.8.6/market-open-fee-execution-price": [],
-	"v0.8.6/muon-upnl-validity-overrides": [],
-	"v0.8.6/narrower-admin-roles": [],
-	"v0.8.6/notional-liquidation-fee-floor": [],
 	"v0.8.6/operational-fees": [
 		{
 			id: "v086-operational-allowance-not-increment",
@@ -274,13 +224,6 @@ window.__DOC_ANNOTATION_RECORDS__ = {
 			placement: "mark",
 		},
 	],
-	"v0.8.6/overview": [],
-	"v0.8.6/partial-fill-fee-reservation": [],
-	"v0.8.6/partya-liquidation-fee-recipient": [],
-	"v0.8.6/partyb-allocation-suspension-gates": [],
-	"v0.8.6/partyb-funding-nonces": [],
-	"v0.8.6/pledge-token-whitelist": [],
-	"v0.8.6/position-isolation-partial-fill": [],
 	"v0.8.6/session-keys": [
 		{
 			id: "v086-session-wallet-selector-scope",
@@ -293,8 +236,6 @@ window.__DOC_ANNOTATION_RECORDS__ = {
 			placement: "mark",
 		},
 	],
-	"v0.8.6/settlement-pause-and-deallocation-guards": [],
-	"v0.8.6/single-step-partya-liquidation": [],
 	"v0.8.6/solver-fees": [
 		{
 			id: "v086-solver-preview-full-quantity-fee-basis",
@@ -329,6 +270,4 @@ window.__DOC_ANNOTATION_RECORDS__ = {
 			placement: "mark",
 		},
 	],
-	"v0.8.6/zero-quantity-quote-rejection": [],
-	"v0.8.6/batch-price-array-validation": [],
 };

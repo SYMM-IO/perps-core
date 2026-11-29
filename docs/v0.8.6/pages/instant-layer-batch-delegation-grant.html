@@ -261,7 +261,13 @@ const grantSig = await owner.signTypedData(domain, signedOperationTypes, grantOp
 						form is preferred, since it composes with other operations in a batch and rides the standard operation replay machinery
 						instead of a separate nonce track.
 					</p>
-					<h2 id="migrate-delegations">Copy delegations from an older layer</h2>
+					<h2 id="migrate-delegations">Upgrade InstantLayer and migrate delegations</h2>
+					<p>
+						The v0.8.6 InstantLayer is an EIP-2535 diamond. Facet upgrades can keep its address and preserve the delegations used by
+						take-profit and stop-loss (TP/SL) services and session keys. Moving from the legacy monolith still requires a one-time
+						redeployment. Follow the <a href="../../deployment-guide.html#instant-layer-replacement">InstantLayer replacement runbook</a>
+						to deploy and wire the diamond.
+					</p>
 					<p>
 						The diamond&rsquo;s <code>MigrationFacet</code> can import selected permissions from an older InstantLayer monolith or
 						diamond. An admin must explicitly grant <code>MIGRATOR_ROLE</code>; deployment does not grant it automatically. Each entry

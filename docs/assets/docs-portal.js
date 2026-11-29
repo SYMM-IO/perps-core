@@ -119,7 +119,6 @@
 			["liquidation-settlement-plan", "Liquidation & Funding", "PartyA Liquidation Settlement and Rounding"],
 			["narrower-admin-roles", "Access Control", "Narrower Admin Roles"],
 			["pledge-token-whitelist", "Pledge Collateral", "Pledge Token Whitelist"],
-			["instant-layer-upgradeability", "InstantLayer", "Upgradeable InstantLayer and Delegation Migration"],
 			["zero-quantity-quote-rejection", "Trading", "Zero-Quantity Quote Rejection"],
 			["liquidation-dispute-resolution-guards", "Liquidation", "Liquidation Dispute Resolution Guards"],
 			["settlement-pause-and-deallocation-guards", "Hardening", "Settlement, Pause and Deallocation Guards"],
@@ -136,6 +135,7 @@
 			"market-best-effort": ["Compatibility", "MARKET_BEST_EFFORT Close Orders"],
 			"per-solver-liquidation-overshoot": ["Compatibility", "Per-Solver Liquidation Overshoot"],
 			"liquidation-rounding-and-funding-aggregate-repair": ["Compatibility", "Liquidation Rounding and Funding Aggregate Repair"],
+			"instant-layer-upgradeability": ["Compatibility", "Upgradeable InstantLayer and Delegation Migration"],
 			"session-keys": ["Gasless Operations", "Session Keys"],
 		},
 	};

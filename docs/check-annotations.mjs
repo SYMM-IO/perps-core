@@ -1,41 +1,54 @@
-// Validate authored decisions and the actual renderer without changing prose.
+// Check the published annotation data against the pages and renderer.
 import { JSDOM } from "jsdom";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { format, resolveConfig } from "prettier";
+import { runInNewContext } from "node:vm";
 
 const root = path.dirname(fileURLToPath(import.meta.url));
-const manifest = JSON.parse(fs.readFileSync(path.join(root, "annotation-decisions.json"), "utf8"));
 const dataPath = path.join(root, "assets/docs-annotation-data.js");
+const data = fs.readFileSync(dataPath, "utf8");
 const engine = fs.readFileSync(path.join(root, "assets/docs-annotations.js"), "utf8");
-const runtime = {};
+const sandbox = { window: {} };
+runInNewContext(data, sandbox, { filename: dataPath });
+const recordsByPage = sandbox.window.__DOC_ANNOTATION_RECORDS__;
+if (!recordsByPage || typeof recordsByPage !== "object" || Array.isArray(recordsByPage)) {
+	throw new Error("Missing or invalid annotation data");
+}
+
 const issues = [];
 const ids = new Set();
 const norm = text => text.replace(/\s+/g, " ").trim();
-const fileFor = key =>
-	key.includes("/index") ? `${key}.html` : key.startsWith("v0.") ? `${key.split("/")[0]}/pages/${key.split("/")[1]}.html` : `${key}.html`;
-const required = ["id", "form", "job", "readerGain", "sourceQuote", "whyExistingInsufficient", "whyThisForm", "repeatCheck", "removeWhen"];
-for (const page of manifest.pages) {
-	if (!page.reviewed || !page.readerTask?.trim()) issues.push(`${page.key}: missing editorial review/task`);
-	const htmlPath = path.join(root, fileFor(page.key));
-	if (!fs.existsSync(htmlPath)) {
-		issues.push(`${page.key}: page missing`);
+const forms = new Set(["highlight", "underline", "note", "circle"]);
+
+function fileFor(key) {
+	if (key === "index" || key === "deployment-guide") return `${key}.html`;
+	const match = /^(v\d+\.\d+\.\d+)\/([\w-]+)$/.exec(key);
+	if (!match) return null;
+	const [, version, slug] = match;
+	return slug === "index" ? `${version}/index.html` : `${version}/pages/${slug}.html`;
+}
+
+for (const [key, records] of Object.entries(recordsByPage)) {
+	const file = fileFor(key);
+	if (!file || !fs.existsSync(path.join(root, file))) {
+		issues.push(`${key}: page missing`);
 		continue;
 	}
-	const html = fs.readFileSync(htmlPath, "utf8");
-	const dom = new JSDOM(html, { url: `http://127.0.0.1:4173/${fileFor(page.key)}`, runScripts: "outside-only" });
+	if (!Array.isArray(records) || !records.length) {
+		issues.push(`${key}: expected a nonempty list of annotations`);
+		continue;
+	}
+	const html = fs.readFileSync(path.join(root, file), "utf8");
+	const dom = new JSDOM(html, { url: `http://127.0.0.1:4173/${file}`, runScripts: "outside-only" });
 	const d = dom.window.document;
-	const accepted = page.accepted || [];
-	runtime[page.key] = [];
-	for (const record of accepted) {
-		for (const field of required)
-			if (typeof record[field] !== "string" || !record[field].trim()) issues.push(`${page.key}/${record.id}: missing ${field}`);
+	for (const record of records) {
+		for (const field of ["id", "sourceQuote", record.form === "note" ? "note" : "targetQuote"]) {
+			if (typeof record[field] !== "string" || !record[field].trim()) issues.push(`${key}/${record.id}: missing ${field}`);
+		}
 		if (ids.has(record.id)) issues.push(`Duplicate id: ${record.id}`);
 		ids.add(record.id);
-		if (!["Guard", "Guide"].includes(record.job)) issues.push(`${record.id}: unknown reader job`);
-		if (!["highlight", "underline", "note", "circle"].includes(record.form)) issues.push(`${record.id}: unknown form`);
-		if (record.form === "note" ? !record.note?.trim() : !record.targetQuote?.trim()) issues.push(`${record.id}: missing note/target`);
+		if (!forms.has(record.form)) issues.push(`${record.id}: unknown form`);
 		for (const link of record.links || []) {
 			if (!record.note?.includes(link.label)) issues.push(`${record.id}: note link label missing`);
 			const url = new URL(link.href, dom.window.location.href);
@@ -51,28 +64,16 @@ for (const page of manifest.pages) {
 			)
 				issues.push(`${record.id}: link fragment missing`);
 		}
-		const { id, form, sourceQuote, targetQuote, sectionId, note, placement, links, beforeSelector } = record;
-		runtime[page.key].push({
-			id,
-			form,
-			sourceQuote,
-			targetQuote: targetQuote || "",
-			sectionId: sectionId || "",
-			...(note ? { note } : {}),
-			placement: placement || "mark",
-			...(links?.length ? { links } : {}),
-			...(beforeSelector ? { beforeSelector } : {}),
-		});
 	}
 	const article = d.querySelector(".doc-article");
 	const before = article && norm(article.textContent);
 	const codeBefore = [...d.querySelectorAll("pre")].map(node => node.textContent);
-	dom.window.__DOC_ANNOTATION_RECORDS__ = runtime;
+	dom.window.eval(data);
 	dom.window.eval(engine);
 	const errors = JSON.parse(d.body.dataset.annotationsErrors || "[]");
-	issues.push(...errors.map(error => `${page.key}/${error.id}: ${error.reason}`));
-	if (+d.body.dataset.annotationsCount !== accepted.length) issues.push(`${page.key}: applied/expected mismatch`);
-	for (const record of accepted.filter(record => record.form !== "note")) {
+	issues.push(...errors.map(error => `${key}/${error.id}: ${error.reason}`));
+	if (+d.body.dataset.annotationsCount !== records.length) issues.push(`${key}: applied/expected mismatch`);
+	for (const record of records.filter(record => record.form !== "note")) {
 		const marked = [...d.querySelectorAll("span[data-annotation-id]")]
 			.filter(node => node.dataset.annotationId === record.id)
 			.map(node => node.textContent)
@@ -81,42 +82,21 @@ for (const page of manifest.pages) {
 	}
 	const count = d.querySelectorAll("[data-annotation-id]").length;
 	dom.window.eval(engine);
-	if (d.querySelectorAll("[data-annotation-id]").length !== count) issues.push(`${page.key}: duplicate application`);
+	if (d.querySelectorAll("[data-annotation-id]").length !== count) issues.push(`${key}: duplicate application`);
 	d.querySelectorAll(".doc-annotation-note").forEach(node => node.remove());
-	if (article && norm(article.textContent) !== before) issues.push(`${page.key}: original prose changed`);
+	if (article && norm(article.textContent) !== before) issues.push(`${key}: original prose changed`);
 	if (JSON.stringify(codeBefore) !== JSON.stringify([...d.querySelectorAll("pre")].map(node => node.textContent)))
-		issues.push(`${page.key}: copyable code changed`);
+		issues.push(`${key}: copyable code changed`);
 	dom.window.close();
 }
-const htmlFiles = (dir => {
-	const walk = dir =>
-		fs
-			.readdirSync(dir, { withFileTypes: true })
-			.flatMap(entry =>
-				entry.isDirectory() ? walk(path.join(dir, entry.name)) : entry.name.endsWith(".html") ? [path.join(dir, entry.name)] : [],
-			);
-	return walk(dir);
-})(root);
-const covered = new Set(manifest.pages.map(page => fileFor(page.key)).concat(manifest.redirects.map(page => page.path)));
-for (const file of htmlFiles) if (!covered.has(path.relative(root, file))) issues.push(`Page not reviewed: ${path.relative(root, file)}`);
 if (issues.length) {
 	console.error(issues.join("\n"));
 	process.exit(1);
 }
-const generated = await format(
-	`// Generated from docs/annotation-decisions.json. Run node docs/check-annotations.mjs --write.\nwindow.__DOC_ANNOTATION_RECORDS__ = ${JSON.stringify(runtime, null, 2)};\n`,
-	{ ...(await resolveConfig(dataPath)), filepath: dataPath },
-);
-if (process.argv.includes("--write")) fs.writeFileSync(dataPath, generated);
-else if (!fs.existsSync(dataPath) || fs.readFileSync(dataPath, "utf8") !== generated) {
-	console.error("Runtime data is stale. Run node docs/check-annotations.mjs --write.");
-	process.exit(1);
-}
 console.log(
 	JSON.stringify({
-		reviewedPages: manifest.pages.length,
-		redirects: manifest.redirects.length,
-		accepted: ids.size,
+		annotatedPages: Object.keys(recordsByPage).length,
+		annotations: ids.size,
 		anchors: "unique",
 		links: "valid",
 		proseAndCode: "preserved",
