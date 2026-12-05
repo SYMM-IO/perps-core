@@ -127,6 +127,17 @@
         "type": "error"
     },
     {
+        "inputs": [
+            {
+                "internalType": "uint256",
+                "name": "actualLength",
+                "type": "uint256"
+            }
+        ],
+        "name": "InvalidMuonReqIdLength",
+        "type": "error"
+    },
+    {
         "inputs": [],
         "name": "InvalidValidator",
         "type": "error"
@@ -2182,6 +2193,11 @@
     {
         "inputs": [],
         "name": "NoOperatorFeesToClaim",
+        "type": "error"
+    },
+    {
+        "inputs": [],
+        "name": "RequestDebtStillLive",
         "type": "error"
     },
     {

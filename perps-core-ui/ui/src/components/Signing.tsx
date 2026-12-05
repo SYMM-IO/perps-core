@@ -1,7 +1,7 @@
 import { useWorkbench } from '../api'
 import { confirmationFor, download, planChainId, short } from '../lib/state'
 import type { ActiveTask, ContractNode, Plan, PlanRecord, WalletPrompt } from '../types'
-import { chainLabel, chainName, CopyData, explorerTx, JsonView, planDeployment, readTxHash, saveTxHash, useTrackedRun } from './Common'
+import { chainLabel, chainName, CopyData, explorerTx, JsonView, planDeployment, readTxHash, ResponsiveReview, saveTxHash, useTrackedRun } from './Common'
 import { Accordion, Alert, Anchor, Badge, Button, Code, Group, Modal, Select, Stack, Table, Text, TextInput, Title } from '@mantine/core'
 import { formatEther, formatUnits, toQuantity } from 'ethers'
 import { useEffect, useState } from 'react'
@@ -22,7 +22,7 @@ export async function connectWallet() {
   return address as string
 }
 /** The browser wallet's account and chain, read without prompting and kept current through the wallet's events. */
-function useWalletState() {
+function useWalletState(revision = 0) {
   const [state, setState] = useState<{ account?: string; chainId?: number }>({})
   useEffect(() => {
     const eth = window.ethereum
@@ -42,7 +42,7 @@ function useWalletState() {
       eth.removeListener?.('accountsChanged', read)
       eth.removeListener?.('chainChanged', read)
     }
-  }, [])
+  }, [revision])
   return state
 }
 const TASK_ADAPTERS: Record<string, 'diamond' | 'system'> = {
@@ -167,19 +167,23 @@ export function WalletRequest() {
               </div>
               <div>
                 <dt>Value</dt>
-                <dd>{formatEther(req.value || '0')}</dd>
+                <dd>{formatEther(req.value || '0')} native token</dd>
               </div>
               <div>
                 <dt>Gas limit</dt>
                 <dd>{Number(req.gasLimit).toLocaleString()}</dd>
               </div>
               {fee !== undefined && (
-                <div>
-                  <dt>{req.maxFeePerGas !== undefined ? 'Max fee' : 'Gas price'}</dt>
-                  <dd>
-                    {gwei(fee)} · up to {formatEther(BigInt(fee) * BigInt(req.gasLimit))}
-                  </dd>
-                </div>
+                <>
+                  <div>
+                    <dt>{req.maxFeePerGas !== undefined ? 'Maximum fee per gas' : 'Gas price per gas'}</dt>
+                    <dd>{gwei(fee)}</dd>
+                  </div>
+                  <div>
+                    <dt>Maximum total gas fee</dt>
+                    <dd>{formatEther(BigInt(fee) * BigInt(req.gasLimit))} native token</dd>
+                  </div>
+                </>
               )}
             </dl>
             <Accordion>
@@ -276,6 +280,42 @@ export function stepSummary(steps: ExecutionStep[]) {
     next = steps.find((s) => s.state !== 'done')
   return `${done} of ${steps.length} steps done${next ? `; next: ${next.title} (${STEP_LABELS[next.state].summary})` : ''}`
 }
+function ExecutionRows({ steps, explorer }: { steps: (ExecutionStep & { number: number })[]; explorer?: string }) {
+  return (
+    <ol className="exec-steps" start={steps[0]?.number || 1}>
+      {steps.map((step) => {
+        const href = step.hash ? explorerTx(explorer, step.hash) : undefined
+        return (
+          <li key={step.id} data-state={step.state} data-step={step.number} style={{ counterReset: `step ${step.number - 1}` }}>
+            <div className="exec-step-body">
+              <Text size="sm" fw={600}>
+                {step.title}
+              </Text>
+              {step.signer && (
+                <Text size="xs" c="dimmed" className="break">
+                  Signer <code>{step.signer}</code>
+                </Text>
+              )}
+              {step.hash && (
+                <Group gap={8}>
+                  <Code className="break">{step.hash}</Code>
+                  {href && (
+                    <Anchor href={href} target="_blank" rel="noopener noreferrer" size="xs" aria-label={`View ${step.title} transaction on explorer`}>
+                      Explorer ↗
+                    </Anchor>
+                  )}
+                </Group>
+              )}
+            </div>
+            <Badge variant="light" color={STEP_LABELS[step.state].color}>
+              {STEP_LABELS[step.state].label}
+            </Badge>
+          </li>
+        )
+      })}
+    </ol>
+  )
+}
 /** Who can authorize the upgrade, as far as the plan and the inspected snapshot say. */
 function authorityOf(p: Plan, nodes: ContractNode[] = []) {
   if (p.kind !== 'peripheral') {
@@ -318,8 +358,9 @@ export function Signing({ record, adapter }: { record: PlanRecord; adapter: 'dia
     [cancelOpen, setCancelOpen] = useState(false),
     [pending, setPending] = useState<string | null>(null),
     [hash, setHash] = useState(''),
-    [reconnectRpc, setReconnectRpc] = useState('')
-  const wallet = useWalletState()
+    [reconnectRpc, setReconnectRpc] = useState(''),
+    [walletRevision, setWalletRevision] = useState(0)
+  const wallet = useWalletState(walletRevision)
   // The authority can become known after mount (the workspace snapshot loads later); keep the choice within what it allows.
   useEffect(() => {
     if (upgradeModes.length && !upgradeModes.includes(upgradeMode as keyof typeof MODES)) setUpgradeMode(upgradeModes[0])
@@ -340,13 +381,17 @@ export function Signing({ record, adapter }: { record: PlanRecord; adapter: 'dia
       ownActive,
       engine?.prompts?.filter((x) => x.planId === p.id),
     ),
-    summary = stepSummary(steps)
+    summary = stepSummary(steps),
+    numbered = steps.map((step, index) => ({ ...step, number: index + 1 })),
+    completedSteps = numbered.filter((step) => step.state === 'done'),
+    remainingSteps = numbered.filter((step) => step.state !== 'done')
   const explorer =
     profiles.find((x) => x.id === deployment?.id)?.explorer ||
     profiles.find((x) => x.chainId === chain && x.explorer)?.explorer ||
     (system?.profile.chainId === chain ? system?.profile.explorer : undefined)
   const selected = pending || unresolved[0]?.id,
-    stored = readTxHash(p.id, selected)
+    stored = readTxHash(p.id, selected),
+    validHash = /^0x[\da-f]{64}$/i.test(hash)
   // A hash this browser kept from the wallet fills the recovery form, so it does not have to be dug out of the wallet.
   useEffect(() => {
     if (stored && !hash) setHash(stored)
@@ -421,7 +466,22 @@ export function Signing({ record, adapter }: { record: PlanRecord; adapter: 'dia
               {!window.ethereum ? (
                 <li data-ok="false">No browser wallet in this browser.</li>
               ) : !wallet.account ? (
-                <li data-ok="false">Browser wallet not connected. Connect it from the header to check it against the plan.</li>
+                <li data-ok="false">
+                  <Button
+                    size="compact-sm"
+                    variant="default"
+                    disabled={busy}
+                    onClick={() =>
+                      run('Connecting wallet', async () => {
+                        const account = await connectWallet()
+                        setWalletRevision((value) => value + 1)
+                        return account
+                      })
+                    }
+                  >
+                    Connect wallet
+                  </Button>
+                </li>
               ) : (
                 browserRoles.map(({ role, address }) => (
                   <li key={role} data-ok={same(wallet.account, address)}>
@@ -471,38 +531,13 @@ export function Signing({ record, adapter }: { record: PlanRecord; adapter: 'dia
             {summary}
           </Text>
         </Group>
-        <ol className="exec-steps">
-          {steps.map((s) => {
-            const href = s.hash ? explorerTx(explorer, s.hash) : undefined
-            return (
-              <li key={s.id} data-state={s.state}>
-                <div className="exec-step-body">
-                  <Text size="sm" fw={600}>
-                    {s.title}
-                  </Text>
-                  {s.signer && (
-                    <Text size="xs" c="dimmed" className="break">
-                      Signer <code>{s.signer}</code>
-                    </Text>
-                  )}
-                  {s.hash && (
-                    <Group gap={8} wrap="nowrap">
-                      <Code className="break">{s.hash}</Code>
-                      {href && (
-                        <Anchor href={href} target="_blank" rel="noopener noreferrer" size="xs">
-                          Explorer ↗
-                        </Anchor>
-                      )}
-                    </Group>
-                  )}
-                </div>
-                <Badge variant="light" color={STEP_LABELS[s.state].color}>
-                  {STEP_LABELS[s.state].label}
-                </Badge>
-              </li>
-            )
-          })}
-        </ol>
+        {!!completedSteps.length && (
+          <details className="completed-steps">
+            <summary>Completed steps ({completedSteps.length})</summary>
+            <ExecutionRows steps={completedSteps} explorer={explorer} />
+          </details>
+        )}
+        {!!remainingSteps.length && <ExecutionRows steps={remainingSteps} explorer={explorer} />}
         {active && !ownActive && (
           <Alert mt="sm">
             Another task is active.{' '}
@@ -608,13 +643,20 @@ export function Signing({ record, adapter }: { record: PlanRecord; adapter: 'dia
                 />
                 <TextInput
                   label="Transaction hash"
-                  description={stored && hash === stored ? 'Filled in from the hash this browser received from the wallet.' : undefined}
+                  description={
+                    stored && hash === stored
+                      ? 'Enter 0x followed by 64 hexadecimal characters. This browser filled in the hash received from the wallet.'
+                      : 'Enter 0x followed by 64 hexadecimal characters.'
+                  }
+                  error={hash && !validHash ? 'The transaction hash must be 0x followed by 64 hexadecimal characters.' : undefined}
+                  autoCapitalize="none"
+                  spellCheck={false}
                   value={hash}
                   onChange={(e) => setHash(e.currentTarget.value)}
                   placeholder="0x…"
                 />
                 <Button
-                  disabled={!/^0x[\da-f]{64}$/i.test(hash) || busy}
+                  disabled={!validHash || busy}
                   onClick={() =>
                     run('Reconciling transaction', () => {
                       const actionId = selected!,
@@ -642,7 +684,11 @@ export function Signing({ record, adapter }: { record: PlanRecord; adapter: 'dia
             Keep task
           </Button>
           <Button
-            color="red"
+            style={{
+              '--button-bg': 'var(--error-container)',
+              '--button-color': 'var(--on-error-container)',
+              '--button-hover': 'color-mix(in srgb, var(--error-container) 88%, var(--on-error-container))',
+            }}
             onClick={() => {
               setCancelOpen(false)
               void run('Cancelling task', () => request(`${prefix}cancel`, {}))
@@ -669,6 +715,22 @@ function FinalCut({
     if (!groups.has(key)) groups.set(key, { action: c.action, to: c.to, selectors: [] })
     groups.get(key)!.selectors.push(c.selector)
   }
+  const rows = [...groups.values()].map(({ action, to, selectors }) => ({
+    key: `${action}:${to}`,
+    action: (
+      <Badge variant="light" color={action === 'remove' ? 'red' : 'gray'}>
+        {action}
+      </Badge>
+    ),
+    facet: to ? (
+      <>
+        {names.find(([, address]) => same(address, to))?.[0] || 'Facet'} <code>{to}</code>
+      </>
+    ) : (
+      'Removed from the Diamond'
+    ),
+    count: selectors.length,
+  }))
   return (
     <section className="panel">
       <Title order={3} size="h4">
@@ -677,38 +739,57 @@ function FinalCut({
       <Text size="sm" c="dimmed" mt={4}>
         Built from the deployed facet addresses after the second rehearsal. This is what the wallet signs or the Safe batch carries.
       </Text>
-      <div className="table-scroll">
-        <Table mt="sm">
-          <Table.Thead>
-            <Table.Tr>
-              <Table.Th>Action</Table.Th>
-              <Table.Th>Facet</Table.Th>
-              <Table.Th>Functions</Table.Th>
-            </Table.Tr>
-          </Table.Thead>
-          <Table.Tbody>
-            {[...groups.values()].map((g) => (
-              <Table.Tr key={`${g.action}:${g.to}`}>
-                <Table.Td>
-                  <Badge variant="light" color={g.action === 'remove' ? 'red' : 'gray'}>
-                    {g.action}
-                  </Badge>
-                </Table.Td>
-                <Table.Td className="break">
-                  {g.to ? (
-                    <>
-                      {names.find(([, a]) => same(a, g.to))?.[0] || 'Facet'} <code>{g.to}</code>
-                    </>
-                  ) : (
-                    'Removed from the Diamond'
-                  )}
-                </Table.Td>
-                <Table.Td>{g.selectors.length}</Table.Td>
+      <ResponsiveReview
+        className="final-review"
+        table={
+          <Table>
+            <Table.Thead>
+              <Table.Tr>
+                <Table.Th>Action</Table.Th>
+                <Table.Th>Facet</Table.Th>
+                <Table.Th>Functions</Table.Th>
               </Table.Tr>
-            ))}
-          </Table.Tbody>
-        </Table>
-      </div>
+            </Table.Thead>
+            <Table.Tbody>
+              {rows.map(({ key, action, facet, count }) => (
+                <Table.Tr key={key}>
+                  <Table.Td>{action}</Table.Td>
+                  <Table.Td>{facet}</Table.Td>
+                  <Table.Td>{count}</Table.Td>
+                </Table.Tr>
+              ))}
+            </Table.Tbody>
+          </Table>
+        }
+        rows={rows.map(({ key, action, facet, count }) => (
+          <li className="review-row" key={key}>
+            <dl className="review-fields">
+              <div className="review-primary-field">
+                <Text component="dt" size="xs" c="dimmed">
+                  Facet
+                </Text>
+                <Text component="dd" size="sm" fw={600}>
+                  {facet}
+                </Text>
+              </div>
+              <div>
+                <Text component="dt" size="xs" c="dimmed">
+                  Action
+                </Text>
+                <dd>{action}</dd>
+              </div>
+              <div>
+                <Text component="dt" size="xs" c="dimmed">
+                  Functions
+                </Text>
+                <Text component="dd" size="sm">
+                  {count}
+                </Text>
+              </div>
+            </dl>
+          </li>
+        ))}
+      />
       {final.data && (
         <Accordion mt="sm">
           <Accordion.Item value="calldata">

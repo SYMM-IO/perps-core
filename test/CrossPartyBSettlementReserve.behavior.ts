@@ -3,6 +3,7 @@ import { ethers, toUtf8Bytes, ZeroAddress } from "ethers"
 
 import type { UnifiedQuoteSettlementDataStruct } from "../src/types/facets/Settlement/ISettlementFacet.js"
 import { initializeFixture } from "./Initialize.fixture.js"
+import { ethers as hardhatEthers } from "./helpers/hardhat-connection.js"
 import { loadFixture } from "./helpers/network-helpers.js"
 import { PositionType } from "./models/Enums.js"
 import { Hedger } from "./models/Hedger.js"
@@ -104,6 +105,12 @@ export function shouldBehaveLikeCrossPartyBSettlementReserve(): void {
 			// hedger2 also has a settlement with user, but user lost against hedger2.
 			const reserve = await context.viewFacet.getPartyBLiquidationSettlementReserve(hedger2Addr)
 			expect(reserve).to.equal(0n)
+		})
+
+		it("rejects disabling cross mode until the pending bucket is settled", async function () {
+			await expect(context.controlFacet.setCrossPartyB(hedgerAddr, false)).to.be.revertedWith("PartyB: Pending liquidation settlements")
+			await context.partyALiquidationFacet.settlePartyALiquidation(userAddr, [hedgerAddr])
+			await expect(context.controlFacet.setCrossPartyB(hedgerAddr, false)).to.not.be.reverted
 		})
 
 		it("Should prevent cross-mode PartyB from deallocating reserved settlement funds", async function () {
@@ -360,15 +367,43 @@ export function shouldBehaveLikeCrossPartyBSettlementReserve(): void {
 			return { scenarioContext, scenarioUserAddr, scenarioHedger, scenarioHedgerAddr }
 		}
 
-		it("Should settle when an isolated-created positive settlement later becomes cross-mode", async function () {
+		it("rejects self-service cross activation while an isolated liquidation payment is pending", async function () {
+			const { scenarioContext, scenarioHedger, scenarioHedgerAddr } = await setupIsolatedPositiveSettlement()
+			await scenarioContext.controlFacet.setCrossPartyBModeActivated(true)
+			await expect(scenarioContext.partyBAccountFacet.connect(scenarioHedger.signer).activateCrossPartyB()).to.be.revertedWith(
+				"PartyB: Pending liquidation settlements",
+			)
+			expect(await scenarioContext.viewFacet.isCrossPartyB(scenarioHedgerAddr)).to.equal(false)
+		})
+
+		it("rejects admin mode changes for both paying and receiving pending liquidation buckets", async function () {
+			const { scenarioContext, scenarioHedgerAddr } = await setupIsolatedPositiveSettlement()
+			await scenarioContext.controlFacet.setCrossPartyBModeActivated(true)
+			for (const partyB of [scenarioHedgerAddr, scenarioContext.signers.hedger2.address]) {
+				await expect(scenarioContext.controlFacet.setCrossPartyB(partyB, true)).to.be.revertedWith("PartyB: Pending liquidation settlements")
+			}
+		})
+
+		it("keeps a zero-valued pending bucket protected until settlement and permits an unchanged admin mode", async function () {
+			const { scenarioContext, scenarioUserAddr, scenarioHedger, scenarioHedgerAddr } = await setupIsolatedPositiveSettlement()
+			await scenarioContext.controlFacet.setCrossPartyBModeActivated(true)
+			await scenarioContext.controlFacet.grantRole(scenarioContext.signers.admin.address, ethers.id("DISPUTE_ROLE"))
+			await scenarioContext.partyALiquidationFacet.resolveLiquidationDispute(scenarioUserAddr, [scenarioHedgerAddr], [0n], false)
+			expect(await scenarioContext.viewFacet.getPartyBLiquidationSettlementReserve(scenarioHedgerAddr)).to.equal(0n)
+			await expect(scenarioContext.controlFacet.setCrossPartyB(scenarioHedgerAddr, false)).to.not.be.reverted
+			await expect(scenarioContext.partyBAccountFacet.connect(scenarioHedger.signer).activateCrossPartyB()).to.be.revertedWith(
+				"PartyB: Pending liquidation settlements",
+			)
+			await scenarioContext.partyALiquidationFacet.settlePartyALiquidation(scenarioUserAddr, [scenarioHedgerAddr])
+			await expect(scenarioContext.partyBAccountFacet.connect(scenarioHedger.signer).activateCrossPartyB()).to.not.be.reverted
+		})
+
+		it("allows cross activation after settling the isolated bucket from its original allocation", async function () {
 			const { scenarioContext, scenarioUserAddr, scenarioHedger, scenarioHedgerAddr } = await setupIsolatedPositiveSettlement()
 
 			expect(await scenarioContext.viewFacet.getPartyBLiquidationSettlementReserve(scenarioHedgerAddr)).to.equal(decimal(50n))
 
 			await scenarioContext.controlFacet.connect(scenarioContext.signers.admin).setCrossPartyBModeActivated(true)
-			await scenarioContext.partyBAccountFacet.connect(scenarioHedger.signer).activateCrossPartyB()
-			await scenarioContext.partyBAccountFacet.connect(scenarioHedger.signer).allocateForPartyB(decimal(100n), ZeroAddress)
-
 			await expect(
 				scenarioContext.partyALiquidationFacet
 					.connect(scenarioContext.signers.liquidator)
@@ -376,16 +411,15 @@ export function shouldBehaveLikeCrossPartyBSettlementReserve(): void {
 			).to.not.be.reverted
 
 			expect(await scenarioContext.viewFacet.getPartyBLiquidationSettlementReserve(scenarioHedgerAddr)).to.equal(0n)
+			await expect(scenarioContext.partyBAccountFacet.connect(scenarioHedger.signer).activateCrossPartyB()).to.not.be.reverted
 		})
 
-		it("Should let takeover clear an isolated-created positive settlement after PartyB becomes cross-mode", async function () {
+		it("allows cross activation after takeover clears the isolated pending settlements", async function () {
 			const { scenarioContext, scenarioUserAddr, scenarioHedger, scenarioHedgerAddr } = await setupIsolatedPositiveSettlement()
 
 			expect(await scenarioContext.viewFacet.getPartyBLiquidationSettlementReserve(scenarioHedgerAddr)).to.equal(decimal(50n))
 
 			await scenarioContext.controlFacet.connect(scenarioContext.signers.admin).setCrossPartyBModeActivated(true)
-			await scenarioContext.partyBAccountFacet.connect(scenarioHedger.signer).activateCrossPartyB()
-			await scenarioContext.partyBAccountFacet.connect(scenarioHedger.signer).allocateForPartyB(decimal(100n), ZeroAddress)
 			await scenarioContext.controlFacet
 				.connect(scenarioContext.signers.admin)
 				.grantRole(scenarioContext.signers.liquidator.address, ethers.keccak256(toUtf8Bytes("CLEARING_HOUSE_ROLE")))
@@ -400,14 +434,13 @@ export function shouldBehaveLikeCrossPartyBSettlementReserve(): void {
 			).to.not.be.reverted
 
 			expect(await scenarioContext.viewFacet.getPartyBLiquidationSettlementReserve(scenarioHedgerAddr)).to.equal(0n)
+			await expect(scenarioContext.partyBAccountFacet.connect(scenarioHedger.signer).activateCrossPartyB()).to.not.be.reverted
 		})
 
 		it("Should revert takeover settlement when a pending PartyB is omitted", async function () {
 			const { scenarioContext, scenarioUserAddr, scenarioHedger, scenarioHedgerAddr } = await setupIsolatedPositiveSettlement()
 
 			await scenarioContext.controlFacet.connect(scenarioContext.signers.admin).setCrossPartyBModeActivated(true)
-			await scenarioContext.partyBAccountFacet.connect(scenarioHedger.signer).activateCrossPartyB()
-			await scenarioContext.partyBAccountFacet.connect(scenarioHedger.signer).allocateForPartyB(decimal(100n), ZeroAddress)
 			await scenarioContext.controlFacet
 				.connect(scenarioContext.signers.admin)
 				.grantRole(scenarioContext.signers.liquidator.address, ethers.keccak256(toUtf8Bytes("CLEARING_HOUSE_ROLE")))
@@ -419,6 +452,60 @@ export function shouldBehaveLikeCrossPartyBSettlementReserve(): void {
 			await expect(
 				scenarioContext.clearingHouseFacet.connect(scenarioContext.signers.liquidator).settlePartyATakeover(scenarioUserAddr, [scenarioHedgerAddr]),
 			).to.be.revertedWith("ClearingHouseFacet: Unsettled PartyB remaining")
+		})
+
+		describe("Buckets opened before the pending-settlement count existed", function () {
+			// partyBPendingLiquidationSettlements is member 31 of AccountStorage.Layout and has no view.
+			const pendingSettlementCountSlot = (partyB: string) =>
+				ethers.keccak256(
+					ethers.AbiCoder.defaultAbiCoder().encode(
+						["address", "uint256"],
+						[partyB, BigInt(ethers.keccak256(toUtf8Bytes("diamond.standard.storage.account"))) + 31n],
+					),
+				)
+
+			/** Leaves every bucket pending but uncounted, as a liquidation closed on an older build is. */
+			async function setupUncountedBuckets() {
+				const scenario = await setupIsolatedPositiveSettlement()
+				const partyBs = [scenario.scenarioHedgerAddr, scenario.scenarioContext.signers.hedger2.address]
+				for (const partyB of partyBs) {
+					const slot = pendingSettlementCountSlot(partyB)
+					// Guards the layout offset: the word being cleared must be this PartyB's live count.
+					expect(BigInt(await hardhatEthers.provider.getStorage(scenario.scenarioContext.diamond, slot))).to.equal(1n)
+					await hardhatEthers.provider.send("hardhat_setStorageAt", [scenario.scenarioContext.diamond, slot, ethers.ZeroHash])
+				}
+				return { ...scenario, partyBs }
+			}
+
+			it("settles them", async function () {
+				const { scenarioContext, scenarioUserAddr, partyBs } = await setupUncountedBuckets()
+
+				await scenarioContext.partyALiquidationFacet.connect(scenarioContext.signers.liquidator).settlePartyALiquidation(scenarioUserAddr, partyBs)
+
+				expect(await scenarioContext.viewFacet.isPartyALiquidated(scenarioUserAddr)).to.equal(false)
+			})
+
+			it("clears them in a takeover", async function () {
+				const { scenarioContext, scenarioUserAddr, partyBs } = await setupUncountedBuckets()
+				await scenarioContext.controlFacet
+					.connect(scenarioContext.signers.admin)
+					.grantRole(scenarioContext.signers.liquidator.address, ethers.keccak256(toUtf8Bytes("CLEARING_HOUSE_ROLE")))
+				const clearingHouse = scenarioContext.clearingHouseFacet.connect(scenarioContext.signers.liquidator)
+				await clearingHouse.takeoverPartyALiquidation(scenarioUserAddr)
+
+				await clearingHouse.settlePartyATakeover(scenarioUserAddr, partyBs)
+
+				expect(await scenarioContext.viewFacet.getPartyBLiquidationSettlementReserve(partyBs[0])).to.equal(0n)
+			})
+
+			it("still blocks a mode change by the PartyB that owes, through its reserve", async function () {
+				const { scenarioContext, scenarioHedger } = await setupUncountedBuckets()
+				await scenarioContext.controlFacet.setCrossPartyBModeActivated(true)
+
+				await expect(scenarioContext.partyBAccountFacet.connect(scenarioHedger.signer).activateCrossPartyB()).to.be.revertedWith(
+					"PartyB: Pending liquidation settlements",
+				)
+			})
 		})
 	})
 
@@ -535,6 +622,7 @@ export function shouldBehaveLikeCrossPartyBSettlementReserve(): void {
 			// user's +50 cleared, user2's +50 still pending
 			const reserveAfterFirstSettle = await context.viewFacet.getPartyBLiquidationSettlementReserve(hedgerAddr)
 			expect(reserveAfterFirstSettle).to.equal(decimal(50n))
+			await expect(context.controlFacet.setCrossPartyB(hedgerAddr, false)).to.be.revertedWith("PartyB: Pending liquidation settlements")
 		})
 
 		it("Should fully clear reserve after both PartyA liquidations settle", async function () {

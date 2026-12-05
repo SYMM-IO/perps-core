@@ -55,7 +55,8 @@ standalone component. The UI:
 3. selects a deployment signer once, with Hardhat keystore recommended first;
 4. writes and digest-binds the recipe;
 5. runs read-only preflight and compilation;
-6. starts a fresh matching fork rehearsal and reviews it;
+6. starts a fresh matching fork rehearsal and reviews it, or accepts an explicit digest-bound operator
+   waiver in place of the rehearsal (the CLI path documented in `cli/README.md`);
 7. requires the exact live network name;
 8. executes through write-ahead transaction journaling;
 9. completes explorer verification and canonical health checks;
@@ -77,13 +78,29 @@ creation is not a Safe call, so a Safe is used for call-only patches and governa
 handover, not as the deployment signer. Private keys and Ledger identifiers do not become
 `env://` recipe references. Live RPC and explorer references must use the Hardhat keystore.
 
+## Deployment recipes
+
+The operator writes reviewed `deployment.symm.io/v1` recipes atomically under
+[`deployment-recipes/`](../deployment-recipes/). A recipe records the chain, governance,
+collateral, Muon and protocol settings, ordered InstantLayer templates, component choices,
+and execution policy. It stores secret references only. Inline private keys, RPC URLs,
+passwords, and explorer keys fail validation.
+
+See the [recipe schema](../deployment-tooling/deployment-recipe.schema.json) and the
+[Arbitrum example](../deployment-tooling/examples/arbitrum.v1.example.json). Replace the
+example's invalid placeholders through the guided form before execution.
+
 ## Components and patching
 
 Core is a bundle: Core Diamond, facets/libraries, AccountLayer, Muon verifier, and
 InstantLayer. PartyB, SymbolManager, and ExpressProvider may be deployed separately against
-a report-bound existing Core. FeeDistributor, MultiAccount, and Multicall remain local/fork
-only until their live workflows meet this runbook's full safety contract. Primitive
-diamonds, verifier pieces, fake stablecoin, and CREATE2 factory are hidden dependencies.
+a report-bound existing Core. For Core reuse, `core.fromReport` pins the deployment report.
+The recipe digest includes a hash of the exact report bytes and the operator checks it again
+on resume.
+
+FeeDistributor, MultiAccount, and Multicall remain local/fork only until their live
+workflows meet this runbook's full safety contract. Primitive diamonds, verifier pieces,
+fake stablecoin, and CREATE2 factory are hidden dependencies.
 
 A PartyB deployment requires `partyB.operators` as a non-empty address list. The deployment
 grants each listed account `TRUSTED_ROLE` and verifies the grants on-chain. The PartyB

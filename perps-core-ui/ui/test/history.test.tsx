@@ -91,7 +91,7 @@ describe('History', () => {
     expect(within(pinned).getByText('Staging')).toBeTruthy()
     // The table keeps to the selected deployment.
     expect(rows()).toHaveLength(1)
-    fireEvent.click(within(pinned).getByRole('button', { name: 'Open plan' }))
+    fireEvent.click(within(pinned).getByRole('button', { name: /^Open plan for/ }))
     await waitFor(() => expect(path).toContain('plan=b'))
     expect(mock.api.request).toHaveBeenCalledWith(`plan?id=${'b'.padEnd(64, '0')}`)
     expect(new URLSearchParams(path).get('target')).toBe(CORE)
@@ -124,29 +124,30 @@ describe('History', () => {
     ])
   })
 
-  it('names the contract and its deployment', () => {
+  it('names the contract and states the selected deployment once above the table', () => {
     show([item('a')])
     const [row] = rows()
     expect(within(row).getByText('Symmio')).toBeTruthy()
-    expect(within(row).getByText('Core Diamond')).toBeTruthy()
-    expect(within(row).getByText('Vibe Arbitrum')).toBeTruthy()
-    expect(within(row).getByText('Production')).toBeTruthy()
+    expect(within(row).queryByText('Core Diamond')).toBeNull()
+    expect(within(row).queryByText('Vibe Arbitrum')).toBeNull()
+    expect(screen.getByText('Prepared for Vibe Arbitrum (Production)')).toBeTruthy()
   })
 
   it('filters by the selected deployment, not the chain, with other deployments one checkbox away', () => {
     show([item('p'), item('s', stagingPlan)], [], staging)
     expect(rows()).toHaveLength(1)
-    expect(within(rows()[0]).getByText('Staging')).toBeTruthy()
+    expect(within(rows()[0]).queryByText('Staging')).toBeNull()
     expect(screen.getByText('Prepared for Vibe Arbitrum (Staging)')).toBeTruthy()
     fireEvent.click(screen.getByLabelText('Show other deployments (1)'))
     expect(rows()).toHaveLength(2)
     expect(screen.getByText('Every deployment')).toBeTruthy()
+    expect(within(rows()[1]).getByText('Staging')).toBeTruthy()
   })
 
   it('matches older plans without a deployment by chain, and says so', () => {
     show([item('o', { deployment: undefined })], [{ ...item('q', { deployment: undefined, chainId: 8453, family: 'peripheral' }) }], staging)
     expect(rows()).toHaveLength(1)
-    expect(screen.getByText(/older plans on arbitrum \(42161\) that do not record a deployment/)).toBeTruthy()
+    expect(within(rows()[0]).getByText('· no deployment recorded')).toBeTruthy()
     expect(screen.getByLabelText('Show other deployments (1)')).toBeTruthy()
   })
 })

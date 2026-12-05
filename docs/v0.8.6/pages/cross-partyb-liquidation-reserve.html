@@ -45,6 +45,8 @@
 				<a class="toc-link level-2" href="#affected-paths">Affected paths</a>
 				<a class="toc-link level-2" href="#fix">Fix</a>
 				<a class="toc-link level-2" href="#settlement-top-up-exception">Settlement top-up exception</a>
+				<a class="toc-link level-2" href="#pending-mode">Allocation mode stays fixed until settlement</a>
+				<a class="toc-link level-2" href="#upgrade">Upgrading with buckets still pending</a>
 				<a class="toc-link level-2" href="#invariant">Resulting invariant</a>
 			</div>
 
@@ -52,7 +54,7 @@
 				<header class="reader-hero">
 					<div class="reader-title-row">
 						<div>
-							<h1>Cross-PartyB Liquidation Reserve Enforcement</h1>
+							<h1>Cross-PartyB Liquidation Reserve Enforce<wbr />ment</h1>
 							<p class="hero-copy">
 								v0.8.6 makes pending cross-PartyB liquidation settlement reserves reduce the shared PartyB availability used by quote,
 								solvency, and liquidation checks.
@@ -98,10 +100,11 @@
 					</ul>
 					<p>
 						Core tracks each PartyA liquidation&rsquo;s positive pending contribution in every PartyB margin mode. The availability helper
-						returns zero for an isolated PartyB, but if that PartyB switches to cross mode before settlement completes, the recorded
-						contribution becomes unavailable in the shared bucket. <code>resolveLiquidationDispute</code> resynchronizes the contribution
-						when it overrides a pending amount. Normal PartyA settlement consumes it, and Clearing House takeover clears it. The aggregate
-						reserve is subtracted only while the PartyB is currently in cross-mode accounting.
+						returns zero for an isolated PartyB. Its contribution remains recorded, but the PartyB cannot change allocation mode while any
+						liquidation settlement bucket is pending. <a href="#upgrade">Buckets carried across the upgrade</a> are the exception.
+						<code>resolveLiquidationDispute</code> resynchronizes the contribution when it overrides a pending amount. Normal PartyA
+						settlement consumes it, and Clearing House takeover clears it. The aggregate reserve is subtracted only while the PartyB is
+						currently in cross-mode accounting.
 					</p>
 
 					<h2 id="fix">Fix</h2>
@@ -127,16 +130,17 @@ function partyBAvailableBalanceForLiquidation(
 
 					<h2 id="settlement-top-up-exception">Settlement top-up exception</h2>
 					<p>
-						One path intentionally bypasses the reserve check: <code>settlePartyBUpnlForLiquidation</code>. That function exists so a
-						liquidator can realize a cross PartyB&rsquo;s positive uPNL from other solvent PartyAs before paying the pending liquidation
-						settlement. If the reserve were applied to that pre-settlement solvency check, the top-up path could be blocked by the same
-						reserve it is trying to fund.
+						Among settlement flows that run oracle-based solvency checks, one path explicitly disables the reserve flag:
+						<code>settlePartyBUpnlForLiquidation</code>. That function exists so a liquidator can realize a cross PartyB&rsquo;s positive
+						uPNL from other solvent PartyAs before paying the pending liquidation settlement. If the reserve were applied to that
+						pre-settlement solvency check, the top-up path could be blocked by the same reserve it is trying to fund.
 					</p>
 					<p>
 						To keep the bypass narrow, <code>LibSettlement.settleUpnlUnified</code> now accepts an explicit
 						<code>applyPartyBLiquidationReserve</code> flag. Normal settlement and force-close settlement pass <code>true</code>.
 						<code>settlePartyBUpnlForLiquidation</code> passes <code>false</code> and then requires the PartyB&rsquo;s cross allocated
-						balance to be non-decreasing.
+						balance to be non-decreasing. The existing bound-to-bindable-PartyB branch skips the entire oracle solvency check; passing
+						this flag does not add a reserve check to that exempt branch.
 					</p>
 					<pre><code class="language-solidity">uint256 partyBBalanceBefore = accountLayout.partyBAllocatedBalances[sig.partyB][address(0)];
 LibSettlement.settleUpnlUnified(sig, updatedPrices, true, false, false);
@@ -146,13 +150,58 @@ require(
 );
 </code></pre>
 
+					<h2 id="pending-mode">Allocation mode stays fixed until settlement</h2>
+					<p>
+						A pending settlement must use the same allocation mode when it is paid as when its bucket opened. Switching an isolated PartyB
+						to cross mode, or a cross PartyB to isolated mode, could otherwise direct settlement to a different allocation bucket.
+					</p>
+					<p>
+						<code>partyBPendingLiquidationSettlements[partyB]</code> counts all pending PartyA liquidation buckets involving that PartyB,
+						including amounts where the PartyB owes nothing or is owed money. Checking only the positive reserve would miss those buckets.
+					</p>
+					<ul>
+						<li>
+							<code>activateCrossPartyB()</code> and an actual mode change through <code>setCrossPartyB(partyB, enabled)</code> require
+							both the pending count and the recorded positive reserve to be zero. Otherwise they revert with
+							<code>PartyB: Pending liquidation settlements</code>.
+						</li>
+						<li>
+							The count increases once when a bucket becomes pending. Normal PartyA liquidation settlement or Clearing House takeover
+							settlement releases that bucket&rsquo;s count. Settling one of several counted buckets does not unlock mode changes.
+						</li>
+						<li>An admin call that reapplies the current mode remains allowed under its existing role and feature checks.</li>
+					</ul>
+
+					<h2 id="upgrade">Upgrading with buckets still pending</h2>
+					<p>
+						The pending-count mapping is appended to <code>AccountStorage.Layout</code>; existing members and the settlement tuple retain
+						their layout. The upgrade does not enumerate or backfill buckets that are already pending, so the count never includes them.
+						The count&rsquo;s decrement stops at zero, so they still settle and still clear in a takeover.
+					</p>
+					<p>
+						Finish every active PartyA liquidation and takeover before the upgrade, which leaves no uncounted bucket. If one is carried
+						across anyway, do not rely on the guard for its PartyB until that PartyB has no pending bucket left. The count can read zero
+						while a bucket is still pending, including one opened after the upgrade. The reserve then covers only an amount the PartyB
+						owes that a v0.8.6 build recorded. v0.8.5 recorded a reserve only for a cross PartyB, and nothing releases that one, so the
+						PartyB cannot change mode afterwards.
+					</p>
+					<p>
+						Replace both mode-changing implementations, the PartyA liquidation library and the Clearing House settlement implementation
+						together, including facets that link the changed libraries. Follow the
+						<a href="liquidation-settlement-plan.html#rollout">coordinated liquidation upgrade order</a>.
+					</p>
+
 					<h2 id="invariant">Resulting invariant</h2>
 					<ul>
 						<li>Quote locking uses reserve-adjusted cross allocation, including the exact pass/fail boundary.</li>
 						<li>
 							Cross-PartyB liquidation eligibility counts pending settlement debt even when raw allocation alone still appears solvent.
 						</li>
-						<li>The liquidation top-up path alone bypasses the reserve, and it may not reduce the PartyB cross-allocation bucket.</li>
+						<li>
+							Among settlement branches that run oracle-based solvency checks, the liquidation top-up path alone disables the reserve
+							deduction and may not reduce the PartyB cross-allocation bucket. The oracle-less bound branch skips the whole solvency
+							check, as described above.
+						</li>
 					</ul>
 				</article>
 			</main>

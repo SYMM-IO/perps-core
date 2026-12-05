@@ -269,6 +269,16 @@ library AccountStorage {
 		///      Temporary state shared across settlement batches, not a balance or a dust counter.
 		///      Cleared on settlement completion, dispute override, takeover, and a new liquidation.
 		mapping(address => int256) partyALiquidationRoundingReduction;
+		/// @notice PartyBs holding a pending settlement bucket in the active PartyA liquidation, in bucket-open order.
+		/// @dev Lets the close that ends the liquidation walk every bucket and fix the settlement plan from on-chain totals,
+		///      without changing the public settlement-state tuple. Bounded by the PartyA's counterparties.
+		///      Cleared on settlement completion, takeover, and a new liquidation.
+		mapping(address => address[]) partyALiquidationPartyBs;
+		/// @notice Number of pending PartyA liquidation settlement buckets involving each PartyB, including zero/negative claims.
+		/// @dev Mode changes are blocked until normal settlement or takeover clears every bucket.
+		///      A bucket opened before this count existed was never added, and removing one stops at zero. The count for
+		///      its PartyB can then read low until that PartyB has no pending bucket left.
+		mapping(address => uint256) partyBPendingLiquidationSettlements;
 	}
 
 	function layout() internal pure returns (Layout storage l) {

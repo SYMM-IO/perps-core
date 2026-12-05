@@ -357,6 +357,7 @@ library ClearingHouseFacetImpl {
 			// Clear any settlement reserve contribution before deleting state.
 			if (pendingSettlement) {
 				LibAccount.syncPartyBLiquidationSettlementReserve(accountLayout, partyA, partyB, 0);
+				LibAccount.decreasePendingLiquidationSettlements(accountLayout, partyB);
 				clearedSettlements += 1;
 				emit IPartyALiquidationEvents.LiquidationFundingSettlementAbandoned(partyA, partyB, rawFunding, liquidationId);
 			}
@@ -398,6 +399,7 @@ library ClearingHouseFacetImpl {
 		// Delete liquidation details
 		delete accountLayout.liquidationDetails[partyA];
 		delete accountLayout.liquidationStartPositionCounts[partyA];
+		delete accountLayout.partyALiquidationPartyBs[partyA];
 
 		// Delete takeover details
 		delete chLayout.partyATakeoverDetails[partyA];

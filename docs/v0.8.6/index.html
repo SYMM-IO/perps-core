@@ -49,9 +49,8 @@
 							settlement, reconstructible allocated-balance events, and tighter operational controls.
 						</p>
 						<p class="hero-copy">
-							Start with the <a href="./pages/overview.html">role-based overview</a>. Express operators should then use the
-							<a href="./pages/express-bot-operations-checklist.html">Express bot operations checklist</a> alongside the numbered
-							<a href="./pages/express-withdrawal-system-design.html">design chapter</a>.
+							Start with the <a href="./pages/overview.html">role-based overview</a>. For Express Withdrawal, read the
+							<a href="./pages/express-withdrawal-system-design.html">system design</a>.
 						</p>
 					</div>
 				</div>
@@ -60,18 +59,20 @@
 		<main class="index-shell version-catalog-shell" id="docs">
 			<div class="catalog-toolbar" role="search">
 				<label class="catalog-search-wrap">
-					<span class="visually-hidden">Search v0.8.6 chapters</span>
-					<input
-						class="catalog-search"
-						type="search"
-						placeholder="Search chapters"
-						data-catalog-search
-						autocomplete="off"
-						aria-describedby="catalog-result-count"
-					/>
-					<kbd class="catalog-search-hint" aria-hidden="true" data-search-hint>⌘K</kbd>
+					<span class="catalog-search-label">Search v0.8.6 chapters</span>
+					<span class="catalog-search-control">
+						<input
+							class="catalog-search"
+							type="search"
+							placeholder="e.g., liquidation"
+							data-catalog-search
+							autocomplete="off"
+							aria-describedby="catalog-result-count"
+						/>
+						<kbd class="catalog-search-hint" aria-hidden="true" data-search-hint>⌘K</kbd>
+					</span>
 				</label>
-				<span class="catalog-count" id="catalog-result-count" data-catalog-count>40 chapters</span>
+				<span class="catalog-count" id="catalog-result-count" data-catalog-count>44 chapters</span>
 			</div>
 			<div class="catalog-empty" data-catalog-empty hidden>
 				<strong>No chapters found</strong>
@@ -124,8 +125,8 @@
 								<span class="category">Liquidation</span>
 								<strong>Single-Step PartyA Liquidation</strong>
 								<span
-									>After the v0.8.5 AccountLayer changes, many accounts carry one market or one position. This wrapper completes
-									those small snapshot liquidations in one all-or-revert transaction.</span
+									>For single-market or single-position accounts whose full snapshot liquidation fits within the gas limit, this
+									wrapper completes the process in one all-or-revert transaction.</span
 								>
 							</span>
 						</a>
@@ -167,10 +168,11 @@
 							<span class="doc-list-main">
 								<span class="category">Fees</span>
 								<strong>Operational Fees</strong>
-								<span
-									>Payers approve separate budgets for flat fees charged by solvers or registered relayers. Budget increases are
-									immediate, reductions are delayed, and an optional multiplier can guide off-chain scheduling.</span
-								>
+								<span>
+									Payers approve separate budgets for flat fees charged by solvers or registered relayers. Budget increases are
+									immediate; reductions use the configured delay, which may be zero. An optional multiplier can guide off-chain
+									scheduling.
+								</span>
 							</span>
 						</a>
 						<a class="doc-list-item" href="pages/balance-change-event-cleanup.html" data-catalog-item>
@@ -190,11 +192,11 @@
 							<span class="doc-list-main">
 								<span class="category">Symbols</span>
 								<strong>Symbol Corporate-Action Adjustment</strong>
-								<span
-									>Venue stock splits and rebases change the price unit while on-chain positions keep the old one. v0.8.6 adds an
-									adjustment registry that freezes the symbol through the transition and a value-neutral restatement that rebases
-									open positions.</span
-								>
+								<span>
+									Venue stock splits and rebases change the price unit while stored positions keep the old one. v0.8.6 adds an
+									adjustment registry, a transition freeze and physical restatement into the new units, subject to the documented
+									integer rounding and lifecycle rules.
+								</span>
 							</span>
 						</a>
 						<a class="doc-list-item" href="pages/strict-deallocation.html" data-catalog-item>
@@ -257,7 +259,7 @@
 				</section>
 				<section class="version-catalog-group minor-improvements" aria-labelledby="other-changes-title" data-catalog-group>
 					<div class="section-heading">
-						<p class="eyebrow" data-catalog-group-count>25 chapters</p>
+						<p class="eyebrow" data-catalog-group-count>30 chapters</p>
 						<h2 id="other-changes-title">Other changes</h2>
 					</div>
 					<div class="minor-improvement-list">
@@ -289,10 +291,10 @@
 							<span class="doc-list-index">20</span>
 							<span class="category">Liquidation</span>
 							<strong>Cross-PartyB Liquidation Reserve Enforcement</strong>
-							<span
-								>Pending cross-PartyB liquidation settlement reserves now reduce shared quote, solvency, and liquidation
-								availability.</span
-							>
+							<span>
+								Pending cross-PartyB liquidation settlement reserves reduce availability in shared quote, oracle-based solvency and
+								liquidation checks. Oracle-less bound paths that skip the entire solvency check retain their documented exemption.
+							</span>
 						</a>
 						<a class="minor-improvement-item" href="pages/delegation-account-scope.html" data-catalog-item>
 							<span class="doc-list-index">21</span>
@@ -325,10 +327,11 @@
 							<span class="doc-list-index">24</span>
 							<span class="category">PartyB</span>
 							<strong>PartyB Funding Update Nonces</strong>
-							<span
-								>Stale or expired funding updates from a solver engine are skipped per symbol and reported, instead of overwriting
-								newer rates or failing the batch they travelled in.</span
-							>
+							<span>
+								With at most one update per symbol in a call, stale or expired funding updates are skipped and reported while fresh
+								updates advance the per-symbol floor. Integrators must deduplicate: repeated symbol IDs are unsupported and can revert
+								or lower the stored floor in this implementation.
+							</span>
 						</a>
 						<a class="minor-improvement-item" href="pages/bound-mode-unified-settlement.html" data-catalog-item>
 							<span class="doc-list-index">25</span>
@@ -425,8 +428,8 @@
 							<span class="category">InstantLayer</span>
 							<strong>Batch Delegation Grant Operations</strong>
 							<span
-								>A delegation grant can travel as a regular signed operation inside executeBatch or executeTemplate, so one owner
-								signature bootstraps a session key that signs the rest of the batch.</span
+								>Grant a session key inside a signed batch, or migrate active delegations from the old InstantLayer to the
+								diamond.</span
 							>
 						</a>
 						<a class="minor-improvement-item" href="pages/diamond-role-management.html" data-catalog-item>
@@ -438,13 +441,14 @@
 								AccountLayer and ExpressProvider entry points used by existing integrations.</span
 							>
 						</a>
-						<a class="minor-improvement-item" href="pages/liquidation-rounding-and-funding-aggregate-repair.html" data-catalog-item>
+						<a class="minor-improvement-item" href="pages/liquidation-settlement-plan.html" data-catalog-item>
 							<span class="doc-list-index">37</span>
 							<span class="category">Liquidation &amp; Funding</span>
-							<strong>Liquidation Rounding and Funding Aggregate Repair</strong>
+							<strong>PartyA Liquidation Settlement and Rounding</strong>
 							<span
-								>Accepts only a governed, position-count-scaled rounding difference and keeps partial-close funding totals exact, with
-								a repair path for older groups.</span
+								>Every PartyA liquidation calculation that changed from v0.8.5: a rounding allowance that settles at the total closer
+								to zero, one net plan per PartyB fixed at the last close, exact funding totals with a repair path, and exact-notional
+								Muon inputs.</span
 							>
 						</a>
 						<a class="minor-improvement-item" href="pages/narrower-admin-roles.html" data-catalog-item>
@@ -465,13 +469,49 @@
 								after upgrade.</span
 							>
 						</a>
-						<a class="minor-improvement-item" href="pages/instant-layer-upgradeability.html" data-catalog-item>
+						<a class="minor-improvement-item" href="pages/zero-quantity-quote-rejection.html" data-catalog-item>
 							<span class="doc-list-index">40</span>
-							<span class="category">InstantLayer</span>
-							<strong>Upgradeable InstantLayer and Delegation Migration</strong>
+							<span class="category">Trading</span>
+							<strong>Zero-Quantity Quote Rejection</strong>
 							<span
-								>Preserves TP/SL and session-key delegations across future upgrades, with a migration facet for the one-time
-								redeployment.</span
+								>A market quote with zero quantity could be opened and then never closed or liquidated, because every close path
+								divided by its open amount. Zero quantities are rejected at entry and stored ones can be cleared.</span
+							>
+						</a>
+						<a class="minor-improvement-item" href="pages/liquidation-dispute-resolution-guards.html" data-catalog-item>
+							<span class="doc-list-index">41</span>
+							<span class="category">Liquidation</span>
+							<strong>Liquidation Dispute Resolution Guards</strong>
+							<span
+								>resolveLiquidationDispute accepted a PartyA that was not under liquidation and PartyBs without a pending settlement
+								bucket, writing amounts and reserve contributions that nothing would settle. Both are now required.</span
+							>
+						</a>
+						<a class="minor-improvement-item" href="pages/settlement-pause-and-deallocation-guards.html" data-catalog-item>
+							<span class="doc-list-index">42</span>
+							<span class="category">Hardening</span>
+							<strong>Settlement, Pause and Deallocation Guards</strong>
+							<span
+								>Three small guards: a settlement index bound, the PartyA pause on cancelUnbindRequest, and a liquidation guard on
+								zeroUpnlDeallocate.</span
+							>
+						</a>
+						<a class="minor-improvement-item" href="pages/partial-fill-fee-reservation.html" data-catalog-item>
+							<span class="doc-list-index">43</span>
+							<span class="category">Fees</span>
+							<strong>Partial Fill Fee Reservation Remainder</strong>
+							<span
+								>A partial limit fill floors the parent, filled and child fees separately, so the parent&rsquo;s reservation could
+								exceed the two parts by one unit that reached nobody. It now returns to PartyA.</span
+							>
+						</a>
+						<a class="minor-improvement-item" href="pages/batch-price-array-validation.html" data-catalog-item>
+							<span class="doc-list-index">44</span>
+							<span class="category">Muon</span>
+							<strong>Batch Price Array Validation</strong>
+							<span
+								>Require one signed price per quote ID before verifying a batch Muon signature, preserving the packed-array
+								boundary.</span
 							>
 						</a>
 					</div>
