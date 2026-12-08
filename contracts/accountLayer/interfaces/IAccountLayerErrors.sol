@@ -72,6 +72,7 @@ interface IAccountLayerErrors {
 	error ApprovalExpired();
 	error InvalidApprovalSignature();
 	error ZeroUnlocker();
+	error NotSelectorUnlocker(bytes4 selector);
 	error DelayBelowMinimum();
 	error DelayAboveMaximum();
 	error NotRootSubAccount();

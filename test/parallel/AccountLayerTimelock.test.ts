@@ -207,6 +207,105 @@ describe("AccountLayer Timelock", function () {
 		})
 	})
 
+	describe("renounceTimelocks", function () {
+		it("lets the unlocker drop its locks instantly, without the owner", async function () {
+			const tl = context.alTimelockFacet
+			const core = context.alCoreFacet
+			await tl.connect(user).setupTimelocks(subAccount, unlocker.address, DELAY, [SEL.internalTransfer, SEL.allocate])
+			await expect(core.connect(user)._call(subAccount, [internalTransferCd])).to.be.revertedWithCustomError(core, "TimelockOpNotApprovedOrScheduled")
+
+			await expect(tl.connect(unlocker).renounceTimelocks(subAccount, [SEL.internalTransfer, SEL.allocate]))
+				.to.emit(tl, "TimelocksRenounced")
+				.withArgs(subAccount, unlocker.address, [SEL.internalTransfer, SEL.allocate])
+
+			expect(await view.timelockNonce(subAccount)).to.equal(1n)
+			expect((await view.getSelectorTimelock(subAccount, SEL.internalTransfer)).unlocker).to.equal(ZeroAddress)
+			expect((await view.getSelectorTimelock(subAccount, SEL.allocate)).unlocker).to.equal(ZeroAddress)
+			await expect(core.connect(user)._call(subAccount, [internalTransferCd])).to.not.be.reverted
+		})
+
+		it("only the selector's own unlocker can renounce it, and a mixed list reverts whole", async function () {
+			const tl = context.alTimelockFacet
+			await tl.connect(user).setupTimelocks(subAccount, unlocker.address, DELAY, [SEL.internalTransfer])
+			await tl.connect(user).setupTimelocks(subAccount, user2.address, DELAY, [SEL.allocate])
+
+			// The owner is not the unlocker, so it cannot use this path to skip its own timelock.
+			await expect(tl.connect(user).renounceTimelocks(subAccount, [SEL.internalTransfer]))
+				.to.be.revertedWithCustomError(tl, "NotSelectorUnlocker")
+				.withArgs(SEL.internalTransfer)
+			// One unlocker cannot drop another unlocker's selector, even alongside its own.
+			await expect(tl.connect(unlocker).renounceTimelocks(subAccount, [SEL.internalTransfer, SEL.allocate]))
+				.to.be.revertedWithCustomError(tl, "NotSelectorUnlocker")
+				.withArgs(SEL.allocate)
+			// A selector nobody timelocks has no unlocker to renounce it.
+			await expect(tl.connect(unlocker).renounceTimelocks(subAccount, [SEL.requestToCancelQuote]))
+				.to.be.revertedWithCustomError(tl, "NotSelectorUnlocker")
+				.withArgs(SEL.requestToCancelQuote)
+
+			await tl.connect(unlocker).renounceTimelocks(subAccount, [SEL.internalTransfer])
+			expect((await view.getSelectorTimelock(subAccount, SEL.internalTransfer)).unlocker).to.equal(ZeroAddress)
+			const allocateLock = await view.getSelectorTimelock(subAccount, SEL.allocate)
+			expect(allocateLock.unlocker).to.equal(user2.address)
+			expect(allocateLock.delay).to.equal(DELAY)
+		})
+
+		it("keeps the owner's pending schedules for the selectors still timelocked", async function () {
+			const tl = context.alTimelockFacet
+			const core = context.alCoreFacet
+			await tl.connect(user).setupTimelocks(subAccount, unlocker.address, DELAY, [SEL.allocate])
+			await tl.connect(user).setupTimelocks(subAccount, user2.address, DELAY, [SEL.internalTransfer])
+			const transferHash = ethers.keccak256(internalTransferCd)
+			await tl.connect(user).scheduleTimelockOp(subAccount, transferHash)
+			const nonceBefore = await view.timelockNonce(subAccount)
+
+			await tl.connect(unlocker).renounceTimelocks(subAccount, [SEL.allocate])
+			expect(await view.timelockNonce(subAccount)).to.equal(nonceBefore)
+
+			await time.increase(Number(DELAY))
+			await expect(core.connect(user)._call(subAccount, [internalTransferCd]))
+				.to.emit(tl, "TimelockOpExecuted")
+				.withArgs(subAccount, transferHash)
+		})
+
+		it("SymmioPartyB works as an unlocker: approves through its signer, renounces through _multicastCall", async function () {
+			const tl = context.alTimelockFacet
+			const core = context.alCoreFacet
+			const admin = context.signers.admin
+			const partyB = context.symmioPartyB
+			const partyBAddress = await partyB.getAddress()
+			await partyB.connect(admin).grantRole(roleHash("SETTER_ROLE"), admin.address)
+			await partyB.connect(admin).setSigner(unlocker.address)
+			await tl.connect(user).setupTimelocks(subAccount, partyBAddress, DELAY, [SEL.internalTransfer, SEL.allocate])
+
+			// PartyB approves an op through ERC-1271: its signer key signs an approval that names PartyB as unlocker.
+			const transferHash = ethers.keccak256(internalTransferCd)
+			const byPartyB = await signApproval(transferHash, { unlockerAddress: partyBAddress })
+			const transferCall = core.interface.encodeFunctionData("_call", [subAccount, [internalTransferCd]])
+			await expect(tl.connect(user).executeTimelockOp([byPartyB], transferCall))
+				.to.emit(tl, "TimelockOpExecuted")
+				.withArgs(subAccount, transferHash)
+
+			// Renouncing is a call from PartyB itself, which needs the AccountLayer on PartyB's multicast whitelist.
+			const renounceCd = tl.interface.encodeFunctionData("renounceTimelocks", [subAccount, [SEL.internalTransfer, SEL.allocate]])
+			await expect(partyB.connect(admin)._multicastCall([accountLayer], [renounceCd])).to.be.revertedWith(
+				"SymmioPartyB: Destination address is not whitelisted",
+			)
+			await partyB.connect(admin).setMulticastWhitelist(accountLayer, true)
+			// Only PartyB's trusted callers can make it renounce.
+			await expect(partyB.connect(user2)._multicastCall([accountLayer], [renounceCd])).to.be.revertedWithCustomError(
+				partyB,
+				"AccessControlUnauthorizedAccount",
+			)
+
+			await expect(partyB.connect(admin)._multicastCall([accountLayer], [renounceCd]))
+				.to.emit(tl, "TimelocksRenounced")
+				.withArgs(subAccount, partyBAddress, [SEL.internalTransfer, SEL.allocate])
+			expect((await view.getSelectorTimelock(subAccount, SEL.internalTransfer)).unlocker).to.equal(ZeroAddress)
+			expect((await view.getSelectorTimelock(subAccount, SEL.allocate)).unlocker).to.equal(ZeroAddress)
+			await expect(core.connect(user)._call(subAccount, [allocateCd])).to.not.be.reverted
+		})
+	})
+
 	describe("pause behavior", function () {
 		it("blocks timelock mutations and rolls back wrapper approvals while paused", async function () {
 			const tl = context.alTimelockFacet
@@ -223,6 +322,7 @@ describe("AccountLayer Timelock", function () {
 				"EnforcedPause",
 			)
 			await expect(tl.connect(user).clearTimelocks(subAccount, [SEL.internalTransfer])).to.be.revertedWithCustomError(tl, "EnforcedPause")
+			await expect(tl.connect(unlocker).renounceTimelocks(subAccount, [SEL.internalTransfer])).to.be.revertedWithCustomError(tl, "EnforcedPause")
 			await expect(tl.connect(user).scheduleTimelockOp(subAccount, ethers.keccak256(internalTransferCd))).to.be.revertedWithCustomError(
 				tl,
 				"EnforcedPause",

@@ -57,6 +57,19 @@ contract TimelockFacet is ITimelockFacet, AccountLayerAccessibility, AccountLaye
 		emit TimelocksCleared(subAccount, selectors);
 	}
 
+	/// @notice Called by an unlocker to stop guarding selectors of a root sub-account; each lock is removed at once.
+	/// @dev No gate: the unlocker could approve any op on these selectors anyway. No nonce advance either, because
+	///      removing a lock weakens no other lock, so the owner's pending schedules stay valid. Any selector setup
+	///      adds later advances the nonce, which kills schedules left over from before the renounce.
+	function renounceTimelocks(address subAccount, bytes4[] calldata selectors) external whenNotPaused {
+		mapping(bytes4 => SelectorTimelock) storage timelocks = TimelockStorage.layout().selectorTimelocks[subAccount];
+		for (uint256 i = 0; i < selectors.length; i++) {
+			if (timelocks[selectors[i]].unlocker != msg.sender) revert NotSelectorUnlocker(selectors[i]);
+			delete timelocks[selectors[i]];
+		}
+		emit TimelocksRenounced(subAccount, msg.sender, selectors);
+	}
+
 	/// @notice Schedules one op on the account's family, starting now: a public notice that this exact calldata will run
 	///         once its delay has passed.
 	function scheduleTimelockOp(address account, bytes32 callDataHash) external whenNotPaused onlyAccountOwner(account) {

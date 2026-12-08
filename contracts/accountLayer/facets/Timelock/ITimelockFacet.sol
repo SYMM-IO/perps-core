@@ -10,6 +10,7 @@ import { IAccountLayerErrors } from "../../interfaces/IAccountLayerErrors.sol";
 interface ITimelockFacetEvents {
 	event TimelocksSetup(address indexed subAccount, address indexed unlocker, uint256 delay, bytes4[] selectors);
 	event TimelocksCleared(address indexed subAccount, bytes4[] selectors);
+	event TimelocksRenounced(address indexed subAccount, address indexed unlocker, bytes4[] selectors);
 	event TimelockNonceAdvanced(address indexed subAccount, uint32 nonce);
 	event TimelockOpScheduled(address indexed subAccount, bytes32 indexed callDataHash, uint64 scheduledAt);
 	event TimelockOpCancelled(address indexed subAccount, bytes32 indexed callDataHash);
@@ -38,6 +39,15 @@ interface ITimelockFacet is ITimelockFacetEvents, IAccountLayerErrors {
 	/// @param subAccount Root sub-account
 	/// @param selectors Selectors to stop timelocking
 	function clearTimelocks(address subAccount, bytes4[] calldata selectors) external;
+
+	/// @notice Called by an unlocker to stop guarding selectors of a root sub-account. Each listed selector's timelock is
+	///         removed at once, with no approval or schedule.
+	/// @dev msg.sender must be the current unlocker of every listed selector; otherwise the whole call reverts. This gives
+	///      the unlocker no new power, since it can already approve any op on those selectors. The timelock nonce does
+	///      not advance: removing a lock never makes another lock weaker, so the owner's pending schedules stay valid.
+	/// @param subAccount Root sub-account
+	/// @param selectors Selectors the caller stops guarding
+	function renounceTimelocks(address subAccount, bytes4[] calldata selectors) external;
 
 	/// @notice Schedules one op on the account's family, starting now. The op becomes executable once the longest
 	///         delay among the timelocked selectors it touches has passed, for scheduleGracePeriod seconds.

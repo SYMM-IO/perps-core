@@ -45,7 +45,8 @@ library TimelockStorage {
 		/// @notice Timelock per selector by root sub-account. Selectors are AccountLayer entry selectors and core
 		///         selectors carried inside _call.
 		mapping(address => mapping(bytes4 => SelectorTimelock)) selectorTimelocks;
-		/// @notice Timelock nonce by root sub-account; advances on every setup or clear, which kills every schedule
+		/// @notice Timelock nonce by root sub-account; advances on every owner setup or clear, which kills every schedule.
+		///         An unlocker's renounce leaves it unchanged.
 		mapping(address => uint32) nonces;
 		/// @notice Schedules by root sub-account and op calldata hash
 		mapping(address => mapping(bytes32 => Schedule)) schedules;

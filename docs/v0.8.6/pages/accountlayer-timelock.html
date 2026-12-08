@@ -428,6 +428,26 @@ await (await accountLayer._call(root, [op1, op2])).wait()</code></pre>
 						before scheduling calls. Transferring ownership does not remove the root&rsquo;s timelocks.
 					</p>
 
+					<h3 id="unlocker-renounce">An unlocker can step down</h3>
+					<p>
+						An unlocker that no longer wants to guard an account calls <code>renounceTimelocks(root, selectors)</code> from its own
+						address. Each listed selector&rsquo;s timelock is removed in that transaction, with no approval, no schedule, and no action
+						from the owner. Every listed selector must name the caller as its current unlocker. If any does not, the whole call reverts
+						with <code>NotSelectorUnlocker</code>. Locks held by other unlockers are unchanged.
+					</p>
+					<p>
+						Renouncing gives the unlocker no power it did not already have, since it could approve any call on those selectors. The
+						renounced selectors are no longer timelocked, so the owner can call them directly or put a new lock on them, which is instant
+						on a selector nobody timelocks. Renouncing does not advance the timelock nonce, so the owner&rsquo;s schedules for selectors
+						that stay timelocked remain valid. If the owner later sets up a timelock again, setup advances the nonce as usual.
+					</p>
+					<p>
+						A <code>SymmioPartyB</code> unlocker signs approvals through its configured <code>signer</code> under ERC-1271. To renounce,
+						one of its <code>TRUSTED_ROLE</code> holders sends <code>renounceTimelocks</code> through <code>_multicastCall</code>. That
+						route needs the AccountLayer on PartyB&rsquo;s multicast whitelist, which deployment does not add (it whitelists only the
+						InstantLayer).
+					</p>
+
 					<h2 id="gated-surface">Which functions are checked</h2>
 					<div class="table-wrap">
 						<table>
@@ -576,6 +596,8 @@ await (await accountLayer._call(root, [op1, op2])).wait()</code></pre>
 clearTimelocks(address subAccount, bytes4[] selectors)
 scheduleTimelockOp(address account, bytes32 callDataHash)
 cancelTimelockOp(address account, bytes32 callDataHash)</code></pre>
+					<p>Renouncing requires the caller to be the current unlocker of every listed selector, and an unpaused AccountLayer:</p>
+					<pre><code>renounceTimelocks(address subAccount, bytes4[] selectors)</code></pre>
 					<p>The approval wrapper runs the requested AccountLayer function, which checks the caller&rsquo;s permissions:</p>
 					<pre><code>executeTimelockOp(SignedTimelockApproval[] approvals, bytes innerCallData) returns (bytes)</code></pre>
 					<p>ControlFacet configuration requires <code>SETTER_ROLE</code>:</p>
@@ -592,12 +614,13 @@ hashTimelockApproval(TimelockApproval approval) returns (bytes32)
 minTimelockDelay() returns (uint256)
 scheduleGracePeriod() returns (uint256)</code></pre>
 					<p>
-						Setup, clearing, and selector-policy views take the root sub-account address. Scheduling, cancellation, and
+						Setup, clearing, renouncing, and selector-policy views take the root sub-account address. Scheduling, cancellation, and
 						<code>getSchedule</code> also accept a virtual account and resolve it to its root.
 					</p>
 					<h3>Events</h3>
 					<pre><code>TimelocksSetup(address indexed subAccount, address indexed unlocker, uint256 delay, bytes4[] selectors)
 TimelocksCleared(address indexed subAccount, bytes4[] selectors)
+TimelocksRenounced(address indexed subAccount, address indexed unlocker, bytes4[] selectors)
 TimelockNonceAdvanced(address indexed subAccount, uint32 nonce)
 TimelockOpScheduled(address indexed subAccount, bytes32 indexed callDataHash, uint64 scheduledAt)
 TimelockOpCancelled(address indexed subAccount, bytes32 indexed callDataHash)
@@ -659,6 +682,13 @@ ScheduleGracePeriodUpdated(uint256 scheduleGracePeriod)</code></pre>
 								<tr>
 									<td><code>NotRootSubAccount</code></td>
 									<td>Setup or clearing needs an existing root sub-account.</td>
+								</tr>
+								<tr>
+									<td><code>NotSelectorUnlocker(selector)</code></td>
+									<td>
+										The renounce caller is not the current unlocker of <code>selector</code>, or nobody timelocks it on that root.
+										Nothing was removed.
+									</td>
 								</tr>
 								<tr>
 									<td><code>LegacyAccountCannotBeTimelocked</code></td>

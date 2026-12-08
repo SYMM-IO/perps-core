@@ -238,6 +238,17 @@
         "type": "error"
     },
     {
+        "inputs": [
+            {
+                "internalType": "bytes4",
+                "name": "selector",
+                "type": "bytes4"
+            }
+        ],
+        "name": "NotSelectorUnlocker",
+        "type": "error"
+    },
+    {
         "inputs": [],
         "name": "NotSymmioCore",
         "type": "error"
@@ -563,6 +574,31 @@
             },
             {
                 "indexed": false,
+                "internalType": "bytes4[]",
+                "name": "selectors",
+                "type": "bytes4[]"
+            }
+        ],
+        "name": "TimelocksRenounced",
+        "type": "event"
+    },
+    {
+        "anonymous": false,
+        "inputs": [
+            {
+                "indexed": true,
+                "internalType": "address",
+                "name": "subAccount",
+                "type": "address"
+            },
+            {
+                "indexed": true,
+                "internalType": "address",
+                "name": "unlocker",
+                "type": "address"
+            },
+            {
+                "indexed": false,
                 "internalType": "uint256",
                 "name": "delay",
                 "type": "uint256"
@@ -686,6 +722,24 @@
                 "type": "bytes"
             }
         ],
+        "stateMutability": "nonpayable",
+        "type": "function"
+    },
+    {
+        "inputs": [
+            {
+                "internalType": "address",
+                "name": "subAccount",
+                "type": "address"
+            },
+            {
+                "internalType": "bytes4[]",
+                "name": "selectors",
+                "type": "bytes4[]"
+            }
+        ],
+        "name": "renounceTimelocks",
+        "outputs": [],
         "stateMutability": "nonpayable",
         "type": "function"
     },
