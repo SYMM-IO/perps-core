@@ -5,6 +5,7 @@
 pragma solidity >=0.8.18;
 
 import { MuonStorage, PairUpnlAndPricesSig } from "../../storages/MuonStorage.sol";
+import { LibMuonVerifier } from "../../../helpers/verification/LibMuonVerifier.sol";
 import { AccountStorage } from "../../storages/AccountStorage.sol";
 import { LibMuon } from "./LibMuon.sol";
 import { LibAccount } from "../LibAccount.sol";
@@ -19,9 +20,12 @@ library LibMuonPartyBBatchActions {
 		uint256[] memory quoteIds,
 		MuonFunction func
 	) internal view {
+		// Packed arrays have no length prefix: enforce their boundary before verifying or consuming prices.
+		require(upnlSig.prices.length == quoteIds.length, "PartyBFacet: Invalid length");
 		MuonStorage.Layout storage muonLayout = MuonStorage.layout();
+		LibMuonVerifier.requireValidReqId(upnlSig.reqId);
 		// == SignatureCheck( ==
-		require(block.timestamp <= upnlSig.timestamp + muonLayout.upnlValidTime, "LibMuon: Expired signature");
+		LibMuon.verifyUpnlTimestamp(upnlSig.timestamp, func);
 		// == ) ==
 		bytes32 hash = keccak256(
 			abi.encodePacked(
@@ -30,8 +34,8 @@ library LibMuonPartyBBatchActions {
 				address(this),
 				partyB,
 				partyA,
-				LibAccount.getPartyBSignatureNonce(partyB, partyA, false),
-				AccountStorage.layout().partyANonces[partyA],
+				LibAccount.getPartyBSignatureUpnlCounter(partyB, partyA, false),
+				AccountStorage.layout().partyAUpnlCounters[partyA],
 				upnlSig.upnlPartyB,
 				upnlSig.upnlPartyA,
 				quoteIds,

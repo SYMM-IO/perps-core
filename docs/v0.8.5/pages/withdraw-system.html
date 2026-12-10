@@ -1,0 +1,505 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta
+			name="description"
+			content="The new withdrawal system allows users to withdraw funds through a flexible multi-provider architecture. Users can withdraw funds across multiple chains with different timing options--from deallocation-based cooldowns to instant express withdrawals. The withdrawal cooldown is tied to the user&#x27;s…"
+		/>
+		<title>New Withdraw System - Symmio Core v0.8.5</title>
+		<link rel="icon" type="image/svg+xml" href="../../v0.8.6/assets/symmio-mark.svg" />
+		<script>
+			// Applied before first paint so a saved light preference does not flash dark.
+			try {
+				if (localStorage.getItem("v086-docs-theme") === "light") document.documentElement.dataset.theme = "light";
+			} catch (_error) {}
+		</script>
+		<link rel="stylesheet" href="../../v0.8.6/assets/v086-docs.css" />
+		<link rel="stylesheet" href="../../assets/docs-portal.css" />
+		<script src="../../v0.8.6/assets/v086-docs.js" defer></script>
+		<script src="../../assets/docs-portal.js" defer></script>
+	</head>
+	<body class="doc-page" data-version="0.8.5">
+		<a class="skip-link" href="#full-document">Skip to document</a>
+
+		<header class="docs-header">
+			<div class="doc-topbar">
+				<nav class="docs-trail" aria-label="Breadcrumb">
+					<a class="brand" href="../../index.html"
+						><span class="brand-mark" aria-hidden="true"></span><span class="brand-name">Symmio Core</span></a
+					>
+					<span class="trail-sep" aria-hidden="true">/</span>
+					<a class="trail-link" href="../index.html">v0.8.5</a>
+				</nav>
+				<nav class="top-actions" aria-label="Page actions">
+					<button class="button ghost" type="button" data-theme-toggle aria-label="Toggle color theme">Theme</button>
+				</nav>
+			</div>
+		</header>
+
+		<div class="reader-shell">
+			<div class="rail-sections-source" data-rail-sections hidden>
+				<a class="toc-link level-2" href="#doc-withdraw-system-overview">Overview</a>
+				<a class="toc-link level-3" href="#doc-withdraw-system-legacy-system-limitations">Legacy System Limitations</a>
+				<a class="toc-link level-2" href="#doc-withdraw-system-architecture">Architecture</a>
+				<a class="toc-link level-3" href="#doc-withdraw-system-provider-types">Provider Types</a>
+				<a class="toc-link level-3" href="#doc-withdraw-system-withdrawal-types">Withdrawal Types</a>
+				<a class="toc-link level-2" href="#doc-withdraw-system-cooldown-mechanics">Cooldown Mechanics</a>
+				<a class="toc-link level-2" href="#doc-withdraw-system-withdrawal-flows">Withdrawal Flows</a>
+				<a class="toc-link level-3" href="#doc-withdraw-system-normal-classic-withdraw">Normal (Classic) Withdraw</a>
+				<a class="toc-link level-3" href="#doc-withdraw-system-pure-virtual-withdraw">Pure Virtual Withdraw</a>
+				<a class="toc-link level-3" href="#doc-withdraw-system-pure-express-withdraw">Pure Express Withdraw</a>
+				<a class="toc-link level-3" href="#doc-withdraw-system-virtual-express-withdraw">Virtual Express Withdraw</a>
+				<a class="toc-link level-2" href="#doc-withdraw-system-summary-table">Summary Table</a>
+				<a class="toc-link level-2" href="#doc-withdraw-system-administrative-features">Administrative Features</a>
+				<a class="toc-link level-3" href="#doc-withdraw-system-force-cancel">Force Cancel</a>
+				<a class="toc-link level-3" href="#doc-withdraw-system-pure-virtual-cancel-blackout">Pure Virtual Cancel Blackout</a>
+				<a class="toc-link level-3" href="#doc-withdraw-system-withdrawal-suspension">Withdrawal Suspension</a>
+				<a class="toc-link level-3" href="#doc-withdraw-system-withdrawal-speed-up">Withdrawal Speed-Up</a>
+				<a class="toc-link level-2" href="#doc-withdraw-system-technical-reference">Technical Reference</a>
+				<a class="toc-link level-3" href="#doc-withdraw-system-enums">Enums</a>
+				<a class="toc-link level-3" href="#doc-withdraw-system-structs">Structs</a>
+				<a class="toc-link level-3" href="#doc-withdraw-system-read-functions">Read Functions</a>
+				<a class="toc-link level-3" href="#doc-withdraw-system-user-functions">User Functions</a>
+				<a class="toc-link level-3" href="#doc-withdraw-system-admin-functions">Admin Functions</a>
+				<a class="toc-link level-2" href="#doc-withdraw-system-provider-callbacks">Provider Callbacks</a>
+				<a class="toc-link level-3" href="#doc-withdraw-system-ivirtualprovider">IVirtualProvider</a>
+				<a class="toc-link level-3" href="#doc-withdraw-system-iexpressprovider">IExpressProvider</a>
+			</div>
+			<main class="reader-main">
+				<header class="reader-hero">
+					<div class="reader-title-row">
+						<div>
+							<h1>New Withdraw System</h1>
+						</div>
+					</div>
+				</header>
+				<article class="doc-article" id="full-document">
+					<h2 id="doc-withdraw-system-overview">Overview</h2>
+					<p>
+						The new withdrawal system allows users to withdraw funds through a flexible multi-provider architecture. Users can withdraw
+						funds across multiple chains with different timing options--from deallocation-based cooldowns to instant express withdrawals.
+						The withdrawal cooldown is tied to the user's last deallocation time, not the withdrawal initiation--if funds have been idle
+						for the full cooldown period (typically 12 hours), withdrawals can be finalized immediately.
+					</p>
+					<h3 id="doc-withdraw-system-legacy-system-limitations">Legacy System Limitations</h3>
+					<ol>
+						<li>
+							<strong>Fragmented Withdrawal Paths:</strong> The legacy paths differed: bridge requests could be initiated immediately,
+							but core release to the bridge waited a request-based cooldown. Any instant user payout depended on bridge fronting.
+							Classic withdrawal instead checked the user's last-deallocation cooldown.
+						</li>
+						<li>
+							<strong>Cooldown Reset Behavior:</strong> Each deallocation reset the 12-hour cooldown timer, creating friction for
+							PartyBs and automated trading systems
+						</li>
+						<li>
+							<strong>Separate Destination Calls:</strong> In the v0.8.4 baseline, classic withdrawal paid one receiver per call. Bridge
+							requests had independent IDs and could coexist; the new system adds a multi-part request rather than removing a
+							one-request queue restriction.
+						</li>
+						<li>
+							<strong>Incompatibility with New Features:</strong> Virtual funds and cross-chain withdrawals required a fundamental
+							redesign
+						</li>
+					</ol>
+					<h2 id="doc-withdraw-system-architecture">Architecture</h2>
+					<p>
+						A withdrawal request consists of one or more <strong>receiver parts</strong>, allowing users to split a single withdrawal
+						across different chains and providers within one atomic request.
+					</p>
+					<h3 id="doc-withdraw-system-provider-types">Provider Types</h3>
+					<table>
+						<thead>
+							<tr>
+								<th>Provider</th>
+								<th>Purpose</th>
+							</tr>
+						</thead>
+						<tbody>
+							<tr>
+								<td><strong>Express Provider</strong></td>
+								<td>
+									Bypasses the 12-hour cooldown by paying the user immediately. Fronts funds and reclaims them after cooldown
+									expires. Typically charges a fee.
+								</td>
+							</tr>
+							<tr>
+								<td><strong>Virtual Provider</strong></td>
+								<td>
+									Enables cross-chain withdrawals within the Virtual Fund System. Delivers funds on the user's chosen destination
+									chain.
+								</td>
+							</tr>
+						</tbody>
+					</table>
+					<blockquote>
+						<p>Providers must be registered within Symmio. A provider cannot serve both roles simultaneously.</p>
+					</blockquote>
+					<h3 id="doc-withdraw-system-withdrawal-types">Withdrawal Types</h3>
+					<table>
+						<thead>
+							<tr>
+								<th>Type</th>
+								<th>Express</th>
+								<th>Virtual</th>
+								<th>Description</th>
+							</tr>
+						</thead>
+						<tbody>
+							<tr>
+								<td><strong>Normal (Classic)</strong></td>
+								<td>✗</td>
+								<td>✗</td>
+								<td>Standard 12-hour cooldown, same-chain delivery</td>
+							</tr>
+							<tr>
+								<td><strong>Pure Express</strong></td>
+								<td>✓</td>
+								<td>✗</td>
+								<td>Instant same-chain withdrawal</td>
+							</tr>
+							<tr>
+								<td><strong>Pure Virtual</strong></td>
+								<td>✗</td>
+								<td>✓</td>
+								<td>Standard cooldown, cross-chain delivery</td>
+							</tr>
+							<tr>
+								<td><strong>Virtual Express</strong></td>
+								<td>✓</td>
+								<td>✓</td>
+								<td>Instant cross-chain withdrawal</td>
+							</tr>
+						</tbody>
+					</table>
+					<h2 id="doc-withdraw-system-cooldown-mechanics">Cooldown Mechanics</h2>
+					<p>
+						The withdrawal cooldown is calculated from the user's
+						<strong>last deallocation time</strong> (<code>deallocateTimestamp</code>), not from the withdrawal initiation. When
+						<code>initiateWithdraw</code> is called, the system computes:
+					</p>
+					<pre><code>cooldownEndTime = max(deallocateTimestamp + withdrawCooldownPeriod, block.timestamp)
+</code></pre>
+					<p>This means:</p>
+					<ul>
+						<li>If the user deallocated recently, they wait the remaining cooldown from that deallocation</li>
+						<li>
+							If the cooldown period has already elapsed since the last deallocation, the withdrawal can be finalized immediately after
+							initiation
+						</li>
+						<li>The cooldown period is stored in <code>MAStorage.withdrawCooldownPeriod</code> (typically 12 hours)</li>
+					</ul>
+					<p>
+						The <code>cooldownEndTime</code> is stored in the <code>WithdrawRequest</code> struct and returned by
+						<code>initiateWithdraw</code>. Subsequent deallocations do <strong>not</strong> affect the cooldown of already-initiated
+						withdrawals.
+					</p>
+					<p>
+						The <code>getWithdrawableTime(address user)</code> view function returns the earliest time a withdrawal initiated now could be
+						finalized.
+					</p>
+					<h2 id="doc-withdraw-system-withdrawal-flows">Withdrawal Flows</h2>
+					<p>
+						Core calls the request hook during <code>initiateWithdraw</code>. Provider acceptance must be a later call after initiation
+						returns: both entrypoints are <code>nonReentrant</code>. Provider payouts in these diagrams are integration responsibilities,
+						not instant or cross-chain delivery guarantees enforced by core. Any classic parts are paid before provider completion
+						callbacks.
+					</p>
+					<h3 id="doc-withdraw-system-normal-classic-withdraw">Normal (Classic) Withdraw</h3>
+					<p>The simplest withdrawal type with no providers involved.</p>
+					<pre><code class="language-mermaid">sequenceDiagram
+    participant User
+    participant Symmio
+
+    User-&gt;&gt;Symmio: initiateWithdraw(parts, false, providerData)
+    Note over Symmio: Status: PENDING
+    Note over Symmio: Wait for cooldown&lt;br/&gt;(from last deallocation)
+    User-&gt;&gt;Symmio: finalizeWithdrawRequest(user, requestId)
+    Symmio-&gt;&gt;User: Transfer funds
+    Note over Symmio: Status: COMPLETED
+</code></pre>
+					<p><strong>Cancellation:</strong> User may cancel at any time before finalization without external approval.</p>
+					<h3 id="doc-withdraw-system-pure-virtual-withdraw">Pure Virtual Withdraw</h3>
+					<p>Only a virtual provider is specified for cross-chain delivery.</p>
+					<pre><code class="language-mermaid">sequenceDiagram
+    participant User
+    participant Symmio
+    participant Virtual as Virtual Provider
+
+    User-&gt;&gt;Symmio: initiateWithdraw(parts, false, providerData)
+    Note over Symmio: Status: PENDING
+    Symmio-&gt;&gt;Virtual: onWithdrawRequest(request)
+    Virtual-&gt;&gt;Symmio: acceptWithdrawRequest(user, requestId) in a later call
+    Note over Symmio: Status: PROVIDER_ACCEPTED
+    Note over Symmio: Wait for cooldown&lt;br/&gt;(from last deallocation)
+    User-&gt;&gt;Symmio: finalizeWithdrawRequest(user, requestId)
+    Symmio-&gt;&gt;User: Transfer funds for any classic parts
+    Symmio-&gt;&gt;Virtual: onWithdrawComplete(request)
+    Virtual-&gt;&gt;User: Provider-defined cross-chain delivery
+    Note over Symmio: Status: COMPLETED
+</code></pre>
+					<p>
+						<strong>Cancellation:</strong> With a positive blackout, both <code>PENDING</code> and <code>PROVIDER_ACCEPTED</code> requests
+						require <code>block.timestamp + pureVirtualCancelBlackout &lt; cooldownEndTime</code>. If allowed, they cancel immediately; an
+						accepted provider is notified. At equality or later, including after cooldown expiry, cancellation reverts with
+						<code>WithdrawFacet : Cancel blackout active</code>. A zero blackout disables this guard. Pure virtual never uses
+						<code>CANCEL_REQUESTED</code> to bypass a blackout.
+					</p>
+					<h3 id="doc-withdraw-system-pure-express-withdraw">Pure Express Withdraw</h3>
+					<p>Only an express provider is specified for instant same-chain withdrawal.</p>
+					<pre><code class="language-mermaid">sequenceDiagram
+    participant User
+    participant Symmio
+    participant Express as Express Provider
+
+    User-&gt;&gt;Symmio: initiateWithdraw(parts, false, providerData)
+    Note over Symmio: Status: PENDING
+    Symmio-&gt;&gt;Express: onWithdrawRequest(request, collateral)
+    Express-&gt;&gt;Symmio: acceptWithdrawRequest(user, requestId) in a later call
+    Note over Symmio: Status: PROVIDER_ACCEPTED
+    Express-&gt;&gt;User: Instant payment
+    Note over Symmio: Wait for cooldown&lt;br/&gt;(from last deallocation)
+    User-&gt;&gt;Symmio: finalizeWithdrawRequest(user, requestId)
+    Symmio-&gt;&gt;User: Transfer funds for any classic parts
+    Symmio-&gt;&gt;Express: Reimburse nonvirtual express parts and release their core lock
+    Symmio-&gt;&gt;Express: onWithdrawComplete(request)
+    Note over Symmio: Status: COMPLETED
+</code></pre>
+					<h3 id="doc-withdraw-system-virtual-express-withdraw">Virtual Express Withdraw</h3>
+					<p>Both provider types for instant cross-chain withdrawal.</p>
+					<pre><code class="language-mermaid">sequenceDiagram
+    participant User
+    participant Symmio
+    participant Express as Express Provider
+    participant Virtual as Virtual Provider
+
+    User-&gt;&gt;Symmio: initiateWithdraw(parts, false, providerData)
+    Note over Symmio: Status: PENDING
+    Symmio-&gt;&gt;Express: onWithdrawRequest(request, collateral)
+    Note over Express,Virtual: Off-chain coordination
+    Express-&gt;&gt;Symmio: acceptWithdrawRequest(user, requestId) in a later call
+    Note over Symmio: Status: PROVIDER_ACCEPTED
+    Express-&gt;&gt;User: Instant payment (cross-chain)
+    Note over Symmio: Wait for cooldown&lt;br/&gt;(from last deallocation)
+    User-&gt;&gt;Symmio: finalizeWithdrawRequest(user, requestId)
+    Symmio-&gt;&gt;User: Transfer funds for any classic parts
+    opt Nonvirtual express parts exist
+        Symmio-&gt;&gt;Express: Reimburse those token parts
+    end
+    Symmio-&gt;&gt;Express: onWithdrawComplete(request)
+    Virtual-&gt;&gt;Express: Provider-defined virtual reimbursement
+    Note over Symmio: Status: COMPLETED
+</code></pre>
+					<blockquote>
+						<p>Virtual providers coordinate with express providers off-chain for acceptance and payment logistics.</p>
+					</blockquote>
+					<h2 id="doc-withdraw-system-summary-table">Summary Table</h2>
+					<table>
+						<thead>
+							<tr>
+								<th>Type</th>
+								<th>Acceptance Required</th>
+								<th>Instant Payment</th>
+								<th>Finalization Payout</th>
+							</tr>
+						</thead>
+						<tbody>
+							<tr>
+								<td>Normal</td>
+								<td>No</td>
+								<td>—</td>
+								<td>Symmio → User</td>
+							</tr>
+							<tr>
+								<td>Pure Virtual</td>
+								<td>Virtual provider</td>
+								<td>—</td>
+								<td>Virtual → User, Symmio → User</td>
+							</tr>
+							<tr>
+								<td>Pure Express</td>
+								<td>Express provider</td>
+								<td>Express → User</td>
+								<td>Symmio → Express, Symmio → User</td>
+							</tr>
+							<tr>
+								<td>Virtual Express</td>
+								<td>Express provider</td>
+								<td>Express → User</td>
+								<td>Virtual → Express, Symmio → User</td>
+							</tr>
+						</tbody>
+					</table>
+					<h2 id="doc-withdraw-system-administrative-features">Administrative Features</h2>
+					<h3 id="doc-withdraw-system-force-cancel">Force Cancel</h3>
+					<p>
+						An address with <code>WITHDRAW_FORCE_CANCEL_ROLE</code> can force-cancel an eligible request for an
+						<strong>unsuspended user</strong> only when <code>block.timestamp &lt; cooldownEndTime</code>. A provider callback must also
+						succeed; a revert rolls back the refund and status change.
+					</p>
+					<ul>
+						<li>Works on all withdrawal types (classic, virtual, express)</li>
+						<li>Valid for <code>PENDING</code>, <code>PROVIDER_ACCEPTED</code>, or <code>CANCEL_REQUESTED</code> status</li>
+						<li>Returns locked balance to user's available balance</li>
+						<li>Notifies the selected provider via <code>onForceWithdrawCancel</code>; failure reverts the whole cancellation</li>
+						<li>Does not claw back a provider's earlier payout; provider-side reconciliation is separate</li>
+					</ul>
+					<h3 id="doc-withdraw-system-pure-virtual-cancel-blackout">Pure Virtual Cancel Blackout</h3>
+					<p>
+						When <code>pureVirtualCancelBlackout &gt; 0</code>, pure-virtual cancellation is allowed only while
+						<code>block.timestamp + pureVirtualCancelBlackout &lt; cooldownEndTime</code>. The restriction applies before and after
+						provider acceptance, and continues at and after expiry. Setting the blackout to zero disables this guard.
+					</p>
+					<h3 id="doc-withdraw-system-withdrawal-suspension">Withdrawal Suspension</h3>
+					<p>
+						The per-address <code>suspendedAddresses</code> flag blocks operations with a suspension guard; it does not block every
+						balance-changing call, such as deposits. For an already suspended user, <code>SUSPENDER_ROLE</code> can call
+						<code>suspendWithdrawRequest</code> on an eligible pending/accepted/cancel-requested withdrawal. It refunds the account,
+						releases the real-token lock, sets <code>SUSPENDED</code> and notifies the provider. Callback failure rolls everything back.
+						The refunded request has no resume path; ordinary force cancellation is blocked while the user is suspended.
+					</p>
+					<h3 id="doc-withdraw-system-withdrawal-speed-up">Withdrawal Speed-Up</h3>
+					<p>
+						Whitelisted users can request a one-time cooldown modification for classic or pure-virtual withdrawals. Express requests
+						cannot use <code>speedUp = true</code>:
+					</p>
+					<ol>
+						<li>Admin adds user to speed-up whitelist</li>
+						<li>User initiates withdrawal with <code>speedUp</code> flag enabled</li>
+						<li>
+							An address with <code>WITHDRAW_SPEED_UP_ROLE</code> calls <code>acceptSpeedUpRequest(user, requestId, newCooldown)</code>
+						</li>
+					</ol>
+					<p>
+						Approval sets <code>cooldownEndTime = request.timestamp + newCooldown</code>, where
+						<code>newCooldown &gt;= minWithdrawCooldown</code>. It does not compare the new expiry with the old one: an approval can
+						extend an already mature request. The operator must choose an earlier expiry for a true speed-up. The minimum bounds the
+						approved duration, not the initial waiting time of an ordinary request whose deallocation cooldown already elapsed.
+					</p>
+					<h2 id="doc-withdraw-system-technical-reference">Technical Reference</h2>
+					<h3 id="doc-withdraw-system-enums">Enums</h3>
+					<pre><code class="language-solidity">enum WithdrawStatus {
+    PENDING,            // 0: Created, awaiting provider acceptance
+    PROVIDER_ACCEPTED,  // 1: Provider approved the request
+    PROVIDER_REJECTED,  // 2: Provider declined; request refunded
+    COMPLETED,          // 3: Finalized successfully
+    CANCEL_REQUESTED,   // 4: User requested cancellation, awaiting provider
+    CANCELLED,          // 5: Request fully cancelled and refunded
+    SUSPENDED           // 6: Refunded by suspension; no request-resume path
+}
+</code></pre>
+					<h3 id="doc-withdraw-system-structs">Structs</h3>
+					<pre><code class="language-solidity">struct WithdrawReceiverPart {
+    uint256 id;              // Part ID (set by caller)
+    uint256 amount;          // Amount of collateral to withdraw
+    int256 chainId;          // Destination chain ID
+    bytes receiver;          // Destination address (20 bytes for EVM)
+    address virtualProvider; // Zero for classic/pure-express
+    address expressProvider; // Zero for classic/pure-virtual
+}
+
+struct WithdrawRequest {
+    uint256 id;
+    address user;
+    WithdrawReceiverPart[] parts;
+    uint256 timestamp;
+    uint256 cooldownEndTime;
+    WithdrawStatus status;
+    bool speedUp;
+    bool isCooldownModified;
+    address provider;
+    bool isPureVirtual;
+    bytes providerData;
+    uint256 totalAmount;
+    uint256 totalVirtualAmount;
+}
+</code></pre>
+					<h3 id="doc-withdraw-system-read-functions">Read Functions</h3>
+					<pre><code class="language-solidity">function getWithdrawRequests(address user, uint256 requestId) external view returns (WithdrawRequest memory);
+function getLastWithdrawRequestId(address user) external view returns (uint256);
+function getWithdrawRequestsBatch(address user, uint256 start, uint256 size) external view returns (WithdrawRequest[] memory);
+function getPendingWithdrawRequests(address user, uint256 start, uint256 size) external view returns (WithdrawRequest[] memory);
+function getWithdrawableTime(address user) external view returns (uint256);
+function isExpressProviderRegistered(address provider) external view returns (bool);
+function isVirtualProviderRegistered(address provider) external view returns (bool);
+function isSpeedUpEligible(address user) external view returns (bool);
+function getModifiedCooldownEndTime(address user, uint256 requestId) external view returns (uint256);
+</code></pre>
+					<h4 id="doc-withdraw-system-listing-withdraw-requests">Listing Withdraw Requests</h4>
+					<p>To retrieve a user's unfinished withdrawal requests from a frontend:</p>
+					<ol>
+						<li>
+							<p>
+								<strong>Filtered:</strong> Use <code>getPendingWithdrawRequests(user, start, size)</code> to scan a range of request
+								IDs and return the statuses included by this getter (<code>PENDING</code>, <code>PROVIDER_ACCEPTED</code>,
+								<code>CANCEL_REQUESTED</code>, <code>SUSPENDED</code>). Requests that are <code>COMPLETED</code>,
+								<code>CANCELLED</code>, or <code>PROVIDER_REJECTED</code> are excluded. <code>SUSPENDED</code> is included by the
+								filter but is already refunded and has no resume/finalization path.
+							</p>
+						</li>
+						<li>
+							<p>
+								<strong>Unfiltered:</strong> Use <code>getWithdrawRequestsBatch(user, start, size)</code> to get all requests in a
+								range regardless of status, and filter client-side.
+							</p>
+						</li>
+					</ol>
+					<p>
+						Both approaches are paginated. Call <code>getLastWithdrawRequestId(user)</code> first to get the ID range, then page through
+						with <code>start</code>/<code>size</code>. Request IDs are sequential starting from 1.
+					</p>
+					<h3 id="doc-withdraw-system-user-functions">User Functions</h3>
+					<pre><code class="language-solidity">// Initiate a withdrawal request
+// Returns the request ID and the cooldown end timestamp
+function initiateWithdraw(
+    WithdrawReceiverPart[] calldata parts,
+    bool speedUp,
+    bytes calldata providerData
+) external returns (uint256 requestId, uint256 cooldownEndTime);
+
+// Finalize after cooldown expires
+function finalizeWithdrawRequest(address user, uint256 requestId) external;
+
+// Request cancellation
+// - PENDING classic/express: cancels immediately.
+// - Pure virtual: requires blackout == 0 or now + blackout &lt; cooldownEndTime;
+//   if allowed, PENDING/PROVIDER_ACCEPTED cancel immediately; otherwise revert.
+// - PROVIDER_ACCEPTED express: transitions to CANCEL_REQUESTED.
+function requestCancelWithdraw(uint256 requestId) external;
+</code></pre>
+					<h3 id="doc-withdraw-system-admin-functions">Admin Functions</h3>
+					<pre><code class="language-solidity">// Force-cancel before cooldown expires (requires WITHDRAW_FORCE_CANCEL_ROLE)
+function forceCancelWithdraw(address user, uint256 requestId) external;
+
+// Set blackout period for pure virtual cancellations (requires COOLDOWN_ADMIN_ROLE)
+function setPureVirtualCancelBlackout(uint256 blackout) external;
+</code></pre>
+					<h2 id="doc-withdraw-system-provider-callbacks">Provider Callbacks</h2>
+					<p>
+						These withdrawal callbacks are part of the provider interfaces. The full virtual interface also includes speed-up,
+						external-transfer and express-deposit methods:
+					</p>
+					<h3 id="doc-withdraw-system-ivirtualprovider">IVirtualProvider</h3>
+					<pre><code class="language-solidity">function onWithdrawRequest(WithdrawRequest calldata request) external;
+function onWithdrawComplete(WithdrawRequest calldata request) external;
+function onWithdrawCancelRequest(WithdrawRequest calldata request) external;
+function onForceWithdrawCancel(WithdrawRequest calldata request) external;
+function onWithdrawSuspend(WithdrawRequest calldata request) external;
+function onSpeedUpWithdrawRequest(WithdrawRequest calldata request, uint256 newCooldown) external;
+</code></pre>
+					<h3 id="doc-withdraw-system-iexpressprovider">IExpressProvider</h3>
+					<pre><code class="language-solidity">function onWithdrawRequest(WithdrawRequest calldata request, address collateral) external;
+function onWithdrawComplete(WithdrawRequest calldata request) external;
+function onWithdrawCancelRequest(WithdrawRequest calldata request) external;
+function onForceWithdrawCancel(WithdrawRequest calldata request) external;
+function onWithdrawSuspend(WithdrawRequest calldata request) external;
+</code></pre>
+				</article>
+			</main>
+		</div>
+
+		<footer class="site-footer"><span>Symmio Core v0.8.5 documentation.</span></footer>
+	</body>
+</html>

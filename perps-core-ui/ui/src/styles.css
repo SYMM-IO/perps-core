@@ -1,0 +1,3050 @@
+@import '@mantine/core/styles.css';
+
+@font-face {
+  font-family: Manrope;
+  src: url('/docs/assets/fonts/manrope-latin.woff2') format('woff2');
+  font-weight: 200 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: Inter;
+  src: url('/docs/assets/fonts/inter-latin.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  src: url('/docs/assets/fonts/jetbrains-mono-latin.woff2') format('woff2');
+  font-weight: 100 800;
+  font-display: swap;
+}
+:root {
+  /* Material-style tonal roles. Depth comes from the step between two fills, never from blur, glow or shadow.
+     Surfaces are neutral grey; coral appears only where it means something (primary action, brand, Core). */
+  --r-card: 16px;
+  --r-inner: 10px;
+  --r-pill: 999px;
+  --panel: #f1f1f2;
+  --panel-soft: #e7e7e9;
+  --raise: #dbdbde;
+  --line: #d2d2d6;
+  --control-outline: #75757b;
+  --focus-ring: var(--mantine-color-dimmed);
+  --canvas: #fafafa;
+  --primary: #b3392b;
+  --on-primary: #ffffff;
+  --link: #a3392b;
+  --primary-container: #ffdad4;
+  --on-primary-container: #410503;
+  --secondary-container: #dbdbde;
+  --on-secondary-container: #1b1b1d;
+  --error-container: #fbd8e5;
+  --on-error-container: #69092d;
+  --success-container: #c3fae8;
+  --on-success-container: #087358;
+  --warning-container: #fff0c2;
+  --info-container: #dce8ff;
+  --on-info-container: #244d91;
+  --ok: #1b7a4f;
+  --bad: #a21949;
+  --warn: #765400;
+  --idle: #6d6d73;
+}
+:root[data-mantine-color-scheme='dark'] {
+  --mantine-color-body: #121212;
+  --mantine-color-text: #e6e6e8;
+  --mantine-color-dimmed: #a9a9af;
+  --panel: #1c1c1d;
+  --panel-soft: #272729;
+  --raise: #333336;
+  --line: #404044;
+  --control-outline: #89898f;
+  --canvas: #121212;
+  --primary: #ffb4a8;
+  --on-primary: #561e16;
+  --link: #ffb4a8;
+  --primary-container: #73342a;
+  --on-primary-container: #ffdad4;
+  --secondary-container: #3d3d41;
+  --on-secondary-container: #f2f2f4;
+  --error-container: #60253b;
+  --on-error-container: #ffd8e5;
+  --success-container: #173d35;
+  --on-success-container: #91e2c8;
+  --warning-container: #47370f;
+  --info-container: #273b61;
+  --on-info-container: #bfd4ff;
+  --ok: #86d9a8;
+  --bad: #ff9fbc;
+  --warn: #e9c46a;
+  --idle: #8e8e94;
+}
+:root[data-mantine-color-scheme='light'] {
+  --mantine-color-body: #fafafa;
+  --mantine-color-text: #1b1b1d;
+  --mantine-color-dimmed: #5e5e64;
+}
+@media (prefers-contrast: more) {
+  :root[data-mantine-color-scheme='light'] {
+    --line: #747478;
+    --mantine-color-dimmed: #333338;
+  }
+  :root[data-mantine-color-scheme='dark'] {
+    --line: #929297;
+    --mantine-color-dimmed: #d0d0d3;
+  }
+}
+/* Mantine scopes these to the scheme attribute, so the override has to match that specificity. */
+:root[data-mantine-color-scheme] {
+  /* Neutral buttons use tonal fills; fields get a separate outline. */
+  --mantine-color-default: var(--raise);
+  --mantine-color-default-hover: color-mix(in srgb, var(--raise) 86%, var(--mantine-color-text));
+  --mantine-color-default-border: transparent;
+  --mantine-color-default-color: var(--mantine-color-text);
+  --mantine-color-error: var(--bad);
+  --mantine-color-red-text: var(--bad);
+  --mantine-color-red-light: var(--error-container);
+  --mantine-color-red-light-color: var(--on-error-container);
+}
+* {
+  box-sizing: border-box;
+  scrollbar-width: thin;
+  scrollbar-color: var(--raise) transparent;
+}
+::selection {
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+}
+body {
+  /* Its own formatting context: the header's top margin stays inside the page instead of pushing the
+     whole page down, which made every view a few pixels taller than the window. */
+  display: flow-root;
+  margin: 0;
+  min-height: 100vh;
+  font-size: 0.875rem;
+}
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+body :is(button, a, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline-color: var(--focus-ring);
+}
+a {
+  color: var(--link);
+}
+h1,
+h2,
+h3 {
+  letter-spacing: -0.015em;
+}
+.app-header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 60px;
+  margin: 12px 24px 0;
+  padding: 8px 10px 8px 14px;
+  border-radius: var(--r-pill);
+  background: var(--panel);
+}
+.brand,
+.header-tools {
+  display: flex;
+  align-items: center;
+  flex: 1 1 0;
+  min-width: 0;
+}
+.brand {
+  gap: 10px;
+}
+.header-tools {
+  justify-content: flex-end;
+  gap: 8px;
+}
+.brand-mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 13px;
+  background: var(--primary-container);
+}
+.brand-name {
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+}
+.brand-product,
+.checkout-label,
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: var(--r-pill);
+  background: var(--panel-soft);
+  color: var(--mantine-color-dimmed);
+  font-size: 11.5px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.chip b {
+  color: var(--mantine-color-text);
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 500;
+}
+.chip-button {
+  border: 0;
+  font-family: inherit;
+  cursor: pointer;
+}
+.chip-button:hover {
+  background: var(--raise);
+  color: var(--mantine-color-text);
+}
+.chip-button:focus-visible,
+.chip[tabindex]:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.checkout-label {
+  overflow: hidden;
+  height: 30px;
+  font-family: 'JetBrains Mono', monospace;
+  text-overflow: ellipsis;
+}
+.dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--idle);
+}
+.dot[data-state='live'] {
+  background: var(--ok);
+}
+.dot[data-state='saved'] {
+  background: var(--warn);
+}
+/* Navigation and tabs share one pattern: plain labels, and a tonal pill behind the current one. */
+.app-nav,
+.seg-tabs .mantine-Tabs-list {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  gap: 4px;
+}
+.seg-tabs .mantine-Tabs-list {
+  padding: 4px;
+  border-radius: var(--r-pill);
+  background: var(--panel);
+}
+.seg-tabs .mantine-Tabs-list::before {
+  display: none;
+}
+.app-nav a,
+.seg-tabs .mantine-Tabs-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--mantine-color-dimmed);
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.16s ease;
+}
+.seg-tabs .mantine-Tabs-tab {
+  height: 36px;
+}
+.app-nav a:hover,
+.seg-tabs .mantine-Tabs-tab:hover {
+  background: var(--panel-soft);
+  color: var(--mantine-color-text);
+}
+.app-nav a.current,
+.seg-tabs .mantine-Tabs-tab[data-active] {
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+}
+.app-nav a:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+/* Every view uses the full width and shares one left edge. */
+main {
+  padding: 16px 24px 28px;
+  outline: none;
+  min-height: calc(100vh - 124px);
+}
+footer {
+  padding: 4px 24px 20px;
+  color: var(--mantine-color-dimmed);
+  font-size: 12px;
+  text-align: center;
+}
+.skip-link {
+  position: fixed;
+  top: -100px;
+  left: 12px;
+  z-index: 1000;
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+  padding: 10px 14px;
+  border-radius: var(--r-inner);
+}
+.skip-link:focus {
+  top: 8px;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+/* Scroll containers must contain their visually hidden labels, or those labels extend the page. */
+.graph-inspector,
+.contracts-table-wrap,
+.responsive-review,
+.bounded-list {
+  position: relative;
+}
+.panel,
+.history-records {
+  border-radius: var(--r-card);
+  background: var(--panel);
+}
+.panel {
+  padding: 24px;
+}
+/* A card inside a card steps one tone up instead of drawing a line around itself. */
+.panel .panel {
+  background: var(--panel-soft);
+}
+.history-records .review-table {
+  padding: 8px 12px;
+}
+.history-view .mantine-Badge-root {
+  height: auto;
+  min-height: var(--badge-height);
+  max-width: 100%;
+  padding-block: 2px;
+  grid-template-columns: minmax(0, 1fr);
+  line-height: 1.25;
+}
+.history-view .mantine-Badge-label {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  overflow: visible;
+}
+.auth-panel {
+  max-width: 560px;
+  margin: 60px auto;
+  width: 100%;
+  padding: 32px;
+}
+/* The deployment card: identity on the left, the numbers that describe it, then what you can do. */
+.hero {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px 22px;
+  padding: 18px 22px;
+  border-radius: 28px;
+  background: var(--panel);
+}
+.hero-main {
+  display: grid;
+  flex: 1 1 340px;
+  gap: 6px;
+  min-width: 260px;
+}
+.eyebrow {
+  color: var(--primary);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.deployment-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+.hero-stats {
+  display: flex;
+  gap: 8px;
+}
+.stat {
+  display: grid;
+  gap: 1px;
+  min-width: 100px;
+  padding: 10px 16px 9px;
+  border: 0;
+  border-radius: 20px;
+  background: var(--panel-soft);
+  color: inherit;
+  text-align: left;
+}
+.stat b {
+  font-size: 23px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+.stat span {
+  color: var(--mantine-color-dimmed);
+  font-size: 11.5px;
+}
+button.stat:not(:disabled) {
+  cursor: pointer;
+  transition: background-color 0.16s ease;
+}
+.stat[data-tone='bad'] {
+  background: var(--error-container);
+  color: var(--on-error-container);
+}
+.stat[data-tone='bad'] span {
+  color: inherit;
+}
+button.stat[data-tone='bad']:hover {
+  background: color-mix(in srgb, var(--error-container) 88%, var(--on-error-container));
+}
+.workspace-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.issue-strip {
+  display: flex;
+  align-items: center;
+  flex: 1 1 480px;
+  gap: 6px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 5px 6px 5px 18px;
+  border-radius: var(--r-pill);
+  background: var(--error-container);
+  color: var(--on-error-container);
+}
+.issue-count {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-right: 4px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.issue-chip {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 1 auto;
+  gap: 8px;
+  min-width: 0;
+  min-height: 34px;
+  padding: 5px 12px 5px 14px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--mantine-color-body);
+  color: var(--mantine-color-text);
+  font-size: 12.5px;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.16s ease;
+}
+/* One row: the pair stays whole and the description gives way first. */
+.issue-chip b {
+  flex: none;
+  font-weight: 700;
+}
+.issue-chip span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.issue-chip svg {
+  flex: none;
+  color: var(--mantine-color-dimmed);
+}
+.issue-chip:hover {
+  background: var(--panel-soft);
+}
+.issue-strip > .mantine-Button-root {
+  flex: none;
+  --button-color: var(--on-error-container);
+}
+.issue-chip:focus-visible,
+.issue-row:focus-visible,
+.link-row:focus-visible,
+.upgrade-choice:focus-visible,
+button.stat:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+/* Three flat discs instead of a blank box: nothing here yet, and that is fine. */
+.empty-state:not([data-loading])::before {
+  content: '';
+  width: 72px;
+  height: 72px;
+  margin-bottom: 4px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, var(--primary) 0 6px, transparent 6.5px), radial-gradient(circle, var(--raise) 0 19px, transparent 19.5px),
+    var(--panel-soft);
+}
+.source-row {
+  display: grid;
+  grid-template-columns: 8px minmax(0, 1fr);
+  gap: 14px;
+  padding: 14px 16px;
+  border-radius: var(--r-inner);
+  background: var(--panel-soft);
+}
+.source-row .dot {
+  margin-top: 7px;
+}
+.source-row > div {
+  display: grid;
+  gap: 3px;
+}
+.tile {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 15px;
+  background: var(--panel-soft);
+  color: var(--mantine-color-dimmed);
+}
+.tile[data-kind='core'] {
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+}
+.empty-state {
+  padding: 56px 20px;
+}
+.two-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+.two-columns .mantine-InputWrapper-description {
+  overflow-wrap: anywhere;
+}
+.address {
+  white-space: normal;
+  word-break: break-all;
+  background: transparent;
+  padding: 0;
+  font-size: 12px;
+  min-width: 0;
+}
+.address-copy-fallback {
+  user-select: text;
+}
+.break {
+  overflow-wrap: anywhere;
+}
+.responsive-review {
+  container: review / inline-size;
+  min-width: 0;
+}
+
+.planned-review {
+  margin-block-start: var(--mantine-spacing-md);
+}
+
+.final-review {
+  margin-block-start: var(--mantine-spacing-sm);
+}
+
+.review-table td {
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+
+.review-rows {
+  display: none;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.review-row {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding-block: 8px;
+  overflow-wrap: anywhere;
+}
+
+.review-row + .review-row {
+  border-block-start: 1px solid var(--mantine-color-default-border);
+}
+
+.history-records .review-row {
+  padding: 14px 16px;
+}
+
+.history-plan-id {
+  font-family: 'JetBrains Mono', monospace;
+}
+
+.review-fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  gap: 8px 16px;
+  margin: 0;
+}
+
+.review-fields dd {
+  margin: 0;
+}
+
+.review-primary-field {
+  flex-basis: 100%;
+  min-width: 0;
+}
+
+@container review (width < 42em) {
+  .review-table {
+    display: none;
+  }
+
+  .review-rows {
+    display: block;
+  }
+}
+
+.contracts-table .address {
+  white-space: nowrap;
+}
+.json-code {
+  border-radius: var(--r-inner);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 320px;
+  overflow: auto;
+  font-size: 12px;
+}
+.bounded-list {
+  max-height: 500px;
+  overflow: auto;
+}
+.facet-item {
+  margin-block: 6px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--panel-soft);
+}
+.facet-item > .mantine-Text-root {
+  margin: 6px 0 0 30px;
+}
+.target-summary {
+  display: grid;
+  gap: 8px;
+  margin-top: 20px;
+}
+.diff-row {
+  display: flex;
+  align-items: start;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-block: 6px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--panel-soft);
+}
+.diff-row code {
+  overflow-wrap: anywhere;
+  max-width: 100%;
+  white-space: pre-wrap;
+  font-size: 12px;
+}
+.graph-panel {
+  /* Canvas and legend end at the bottom of the viewport, so the map needs no page scroll. The map measures
+     the room it has and reports it as --graph-fit; the estimate only stands in until it has. */
+  --graph-height: max(280px, var(--graph-fit, calc(100dvh - 436px)));
+  border-radius: var(--r-card);
+  overflow: hidden;
+  background: var(--panel);
+}
+/* The workspace starts with one maintenance question. Technical views are explicit destinations. */
+.workspace-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 20px;
+  padding: 20px 4px 12px;
+}
+.workspace-heading > div:first-child {
+  min-width: 0;
+  flex: 1 1 320px;
+}
+.workspace-metadata {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 6px;
+  color: var(--mantine-color-dimmed);
+  font-size: 12px;
+}
+.workspace-metadata .chip {
+  height: auto;
+  padding: 2px 0;
+  background: transparent;
+  font-size: inherit;
+}
+.workspace-metadata .chip-date {
+  display: inline-flex;
+}
+.workspace-metadata .chip-button {
+  min-height: 28px;
+  padding-inline: 8px;
+  background: var(--panel);
+}
+.workspace-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.maintenance-overview {
+  width: 100%;
+  max-width: 940px;
+  margin: 28px auto 48px;
+}
+.maintenance-status {
+  padding: 8px 4px 24px;
+}
+.maintenance-status h1 {
+  margin-bottom: 10px;
+  text-wrap: balance;
+}
+.maintenance-status p {
+  max-width: 65ch;
+  line-height: 1.6;
+}
+.maintenance-review {
+  margin: 0 0 28px;
+  padding: 12px 18px;
+  border-radius: var(--r-inner);
+  background: var(--panel);
+}
+.maintenance-review summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 30px;
+  cursor: pointer;
+  font-weight: 600;
+  list-style: none;
+}
+.maintenance-review summary::after {
+  content: '+';
+  margin-inline-start: auto;
+  font-size: 20px;
+  color: var(--mantine-color-dimmed);
+}
+.maintenance-review[open] summary::after {
+  content: '−';
+}
+.maintenance-review summary::-webkit-details-marker {
+  display: none;
+}
+.maintenance-review summary:focus-visible,
+.maintenance-contract-row:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 3px;
+}
+.maintenance-contracts {
+  padding: 20px;
+  border-radius: var(--r-card);
+  background: var(--panel);
+}
+.maintenance-contracts h2 {
+  padding: 4px 12px 8px;
+}
+.maintenance-contract-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+  min-height: 52px;
+  padding: 12px;
+  border-radius: 12px;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.maintenance-contract-row > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.maintenance-contract-row > span:last-child {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 12px;
+  color: var(--mantine-color-dimmed);
+}
+.maintenance-contract-row .component-status {
+  color: var(--warn);
+}
+.maintenance-browse.mantine-Button-root,
+.contracts-recovery.mantine-Button-root {
+  max-width: 100%;
+  height: auto;
+  min-height: var(--button-height);
+  padding-block: 0.125em;
+}
+.maintenance-browse .mantine-Button-label,
+.contracts-recovery .mantine-Button-label {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+@media (hover: hover) {
+  .maintenance-contract-row:hover {
+    background: var(--panel-soft);
+  }
+}
+@media (max-width: 600px) {
+  .workspace-toolbar .mantine-Tabs-list {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+  .workspace-toolbar .mantine-Tabs-tab {
+    flex: 1;
+    padding-inline: 8px;
+    font-size: 13px;
+  }
+  .workspace-toolbar .mantine-Tabs-tabSection {
+    display: none;
+  }
+  .workspace-heading {
+    gap: 12px;
+    padding-block: 12px;
+  }
+  .maintenance-overview {
+    margin-block: 20px 32px;
+  }
+  .maintenance-contracts {
+    padding: 12px;
+  }
+  .graph-toolbar .graph-query {
+    flex-basis: 100%;
+  }
+  .maintenance-contract-row {
+    gap: 8px;
+  }
+  .maintenance-contract-row > span:last-child {
+    gap: 6px;
+  }
+}
+.graph-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  flex-wrap: wrap;
+}
+.graph-filter-panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin: 6px 10px;
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--panel-soft);
+}
+.graph-panel .graph-filter-panel .graph-filters {
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  min-width: 0;
+  overflow: visible;
+}
+.map-toolbar-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-inline-start: auto;
+}
+.graph-workspace.without-inspector {
+  grid-template-columns: minmax(0, 1fr);
+}
+.inspector-close {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 4px 8px;
+  background: var(--panel);
+}
+.inspector-close .mantine-ActionIcon-root {
+  flex: none;
+}
+.inspector-scroll-hint {
+  margin-inline-end: auto;
+  padding-inline-start: 8px;
+}
+.map-key-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 6px 12px;
+}
+.map-placement {
+  display: flex;
+  align-items: center;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
+.graph-legend .graph-key {
+  position: static;
+  max-width: 100%;
+  flex-basis: 100%;
+  background: transparent;
+}
+/* A small two-way switch, in the same pattern as the navigation: the chosen side gets the tonal pill. */
+.seg {
+  display: inline-flex;
+  flex: none;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--r-pill);
+  background: var(--panel-soft);
+}
+.seg button {
+  height: 30px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--mantine-color-dimmed);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.seg button:hover {
+  color: var(--mantine-color-text);
+}
+.seg button[aria-pressed='true'] {
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+}
+.seg button:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.graph-focus {
+  width: 270px;
+  max-width: 100%;
+}
+.graph-focus-label {
+  padding-left: 6px;
+  color: var(--mantine-color-dimmed);
+  font-size: 12.5px;
+}
+.graph-focus .mantine-Input-input {
+  font-weight: 600;
+}
+.contract-option {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+}
+.contract-option code {
+  flex: none;
+  color: var(--mantine-color-dimmed);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11.5px;
+}
+.graph-query {
+  width: 230px;
+}
+/* Scope, search and view tools share the first row; the chips get the second to themselves. */
+.graph-filters {
+  display: flex;
+  align-items: center;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  order: 3;
+  gap: 6px;
+}
+/* Material filter chip: outlined while off, filled with a tick while on. */
+.filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--mantine-color-dimmed);
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 0.14s ease,
+    border-color 0.14s ease;
+}
+.filter-chip b {
+  font-family: var(--mantine-font-family-monospace);
+  font-size: 0.71875rem;
+  font-weight: 500;
+}
+.filter-chip:hover:not(:disabled) {
+  background: var(--panel-soft);
+  color: var(--mantine-color-text);
+}
+.filter-chip[aria-pressed='true'] {
+  border-color: transparent;
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+}
+.filter-chip[aria-pressed='true'][data-tone='bad'] {
+  background: var(--error-container);
+  color: var(--on-error-container);
+}
+.filter-chip[aria-pressed='true'][data-tone='warn'] {
+  background: color-mix(in srgb, var(--warn) 26%, var(--panel-soft));
+  color: var(--mantine-color-text);
+}
+.filter-chip:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+.filter-chip:focus-visible,
+.graph-scope button:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.graph-view-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-width: 100%;
+  padding-inline-start: 6px;
+  border-inline-start: 1px solid var(--line);
+}
+/* What the map is narrowed to, pinned to its corner with the way back out. */
+.graph-scope {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  max-width: calc(100% - 24px);
+  padding: 4px 4px 4px 14px;
+  border-radius: var(--r-pill);
+  background: var(--panel-soft);
+  font-size: 12.5px;
+}
+.graph-scope span {
+  margin-right: 6px;
+  color: var(--mantine-color-dimmed);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.graph-scope b {
+  color: var(--mantine-color-text);
+  font-weight: 700;
+}
+.graph-scope button {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 1 auto;
+  gap: 5px;
+  min-height: 28px;
+  max-width: 100%;
+  padding: 4px 11px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--raise);
+  color: var(--mantine-color-text);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.graph-scope button:hover {
+  background: color-mix(in srgb, var(--raise) 86%, var(--mantine-color-text));
+}
+.graph-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 8px var(--sidebar-width, 300px);
+}
+.sidebar-resizer {
+  cursor: col-resize;
+  touch-action: none;
+  position: relative;
+  background: var(--panel);
+  border: 0;
+}
+.sidebar-resizer::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 2px;
+  width: 2px;
+  height: 32px;
+  border-radius: 2px;
+  background: var(--mantine-color-dimmed);
+}
+.sidebar-resizer:hover,
+.sidebar-resizer:focus-visible,
+body[data-inspector-resizing] .sidebar-resizer {
+  background: var(--panel-soft);
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+/* A drag moves only a CSS variable; the cursor and selection lock are committed with it. */
+body[data-inspector-resizing],
+body[data-inspector-resizing] * {
+  cursor: col-resize !important;
+  user-select: none !important;
+}
+.graph-main {
+  min-width: 0;
+}
+.graph-canvas-wrap {
+  position: relative;
+  background: var(--canvas);
+  background-image: radial-gradient(var(--line) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+.graph-canvas {
+  height: var(--graph-height);
+  width: 100%;
+  /* A press anywhere drags the map; Cytoscape changes the pointer over a contract or a connection. */
+  cursor: grab;
+}
+.graph-canvas-wrap[data-pressed] .graph-canvas {
+  cursor: grabbing !important;
+}
+/* How to get around, said once in the bar under the map. */
+.graph-tip {
+  flex: 1 1 0;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  color: var(--mantine-color-dimmed);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* The key sits on the map's corner, as on any map, so it costs the canvas no height. */
+.graph-key {
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  max-width: calc(100% - 262px);
+  padding: 3px;
+  border-radius: 16px;
+  background: var(--panel-soft);
+}
+.graph-scroll {
+  height: 26px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--raise);
+  color: var(--mantine-color-text);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.graph-scroll:hover {
+  background: color-mix(in srgb, var(--raise) 86%, var(--mantine-color-text));
+}
+.graph-scroll:focus-visible,
+.legend-node:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.graph-canvas:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -3px;
+}
+.graph-zoom {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  background: var(--panel-soft);
+  border-radius: var(--r-pill);
+  padding: 5px 12px;
+}
+@media (width > 900px) {
+  .graph-workspace:has(.graph-inspector) .graph-zoom {
+    right: auto;
+    left: 12px;
+  }
+}
+.graph-inspector {
+  max-height: calc(var(--graph-height) + 38px);
+  overflow: auto;
+  scroll-padding-block-start: 42px;
+  min-width: 0;
+  /* The inspector lays itself out for its own width, not the window's: tight below 380px, two columns above 560px. */
+  container: inspector / inline-size;
+}
+.graph-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 18px;
+  min-height: 38px;
+  padding: 6px 12px;
+}
+.legend-lines {
+  display: flex;
+  flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
+  align-items: center;
+  gap: 4px 14px;
+}
+.legend-lines > .mantine-Text-root {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.legend-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--mantine-color-dimmed);
+  font-size: 0.75rem;
+}
+/* One key per kind of contract drawn, in that kind's own tone and outline. Choosing one lights it on the map. */
+.legend-node {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 26px;
+  padding: 0 10px 0 8px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--mantine-color-dimmed);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.legend-node:hover {
+  background: var(--raise);
+  color: var(--mantine-color-text);
+}
+.legend-node[aria-pressed='true'] {
+  background: var(--secondary-container);
+  color: var(--mantine-color-text);
+  font-weight: 600;
+}
+.legend-node b {
+  font-family: var(--mantine-font-family-monospace);
+  font-size: 0.6875rem;
+  font-weight: 500;
+}
+.legend-node i {
+  width: 20px;
+  height: 12px;
+  border-radius: 4px;
+}
+.legend-node i[data-shape='pill'] {
+  border-radius: 6px;
+}
+.legend-node i[data-shape='cut'] {
+  border-radius: 0;
+  clip-path: polygon(4px 0, calc(100% - 4px) 0, 100% 4px, 100% calc(100% - 4px), calc(100% - 4px) 100%, 4px 100%, 0 calc(100% - 4px), 0 4px);
+}
+.legend-key i {
+  width: 28px;
+  border-top: 2px solid var(--ok);
+}
+.legend-key[data-state='missing'] i {
+  border-top: 2px dashed var(--bad);
+}
+.legend-key[data-state='unknown'] i {
+  border-top: 2px dotted var(--idle);
+}
+.legend-key[data-state='added'] i {
+  border-top: 2px solid var(--warn);
+}
+.legend-key[data-state='changed'] i {
+  border-top: 2px dashed var(--warn);
+}
+.legend-key[data-state='removed'] i {
+  border-top: 2px dashed var(--idle);
+}
+/* A stack carries its count where a contract carries its icon: a filled disc. */
+.legend-key[data-state='stack'] i {
+  width: 14px;
+  height: 14px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--mantine-color-dimmed);
+}
+/* One role: its name, who holds it, and who can hand it out. */
+.role-row code {
+  display: block;
+  margin-bottom: 3px;
+  background: none;
+  color: var(--mantine-color-text);
+  font-size: 11.5px;
+  overflow-wrap: anywhere;
+}
+/* Roles held by exactly the same addresses share one block, their names side by side. */
+.role-names {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-bottom: 3px;
+}
+.role-names code {
+  display: inline;
+  margin-bottom: 0;
+}
+/* A long list collapsed behind its count, with a filter once opened. Short lists never reach this. */
+.inspector-collection {
+  width: 100%;
+}
+.inspector-collection > summary {
+  padding: 8px 0;
+  font-size: 0.78125rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.inspector-collection input {
+  width: 100%;
+  box-sizing: border-box;
+  margin-bottom: 8px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--panel-soft);
+  color: inherit;
+  font: inherit;
+  font-size: 0.78125rem;
+}
+.inspector-collection-items {
+  display: grid;
+  gap: 4px;
+}
+.inspector-collection-items[data-flow='inline'] {
+  display: block;
+}
+.inspector-collection-items[data-flow='inline'] > div {
+  display: inline;
+}
+.inspector-collection-items > div[hidden] {
+  display: none;
+}
+@container inspector (width < 380px) {
+  .inspector {
+    padding: 12px;
+  }
+  .link-row {
+    flex-wrap: wrap;
+  }
+  .link-count {
+    max-width: 100%;
+    white-space: normal;
+  }
+  .power-tags {
+    white-space: normal;
+  }
+}
+@container inspector (width > 560px) {
+  .inspector-collection-items {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px 12px;
+  }
+  .inspector-collection-items[data-flow='inline'] {
+    display: block;
+  }
+  .inspector-roles,
+  .inspector-relations,
+  .inspector-settings {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 14px;
+  }
+}
+.role-holder {
+  margin: 0 6px 4px 0;
+  padding: 2px 9px;
+  border-radius: var(--r-pill);
+  background: var(--panel-soft);
+  font-size: 12px;
+}
+.role-holder:hover {
+  background: var(--raise);
+}
+.role-holder[data-missing] {
+  background: var(--error-container);
+  color: var(--on-error-container);
+}
+.seg-small button {
+  height: 26px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+/* How an address has a say over a contract, said in a word or two at the end of its row. */
+.power-tags {
+  display: inline-flex;
+  flex: none;
+  gap: 8px;
+  color: var(--mantine-color-dimmed);
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+.power-tags b {
+  color: var(--mantine-color-text);
+  font-weight: 700;
+}
+.graph-empty {
+  position: absolute;
+  top: 35%;
+  left: 10%;
+  right: 10%;
+  text-align: center;
+  pointer-events: none;
+}
+.graph-empty button {
+  pointer-events: auto;
+}
+.connection-detail {
+  display: grid;
+  gap: 3px;
+  padding: 12px 14px;
+  border-radius: var(--r-inner);
+  background: var(--panel-soft);
+}
+.connection-detail + .connection-detail {
+  margin-top: 6px;
+}
+.role-grant-history > summary {
+  color: var(--mantine-color-dimmed);
+  cursor: pointer;
+  font-size: var(--mantine-font-size-xs);
+}
+.role-grant-history > summary:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 3px;
+  border-radius: 3px;
+}
+.link-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: 12px;
+  font-size: 13px;
+  transition: background-color 0.14s ease;
+}
+.link-row:hover {
+  background: var(--panel-soft);
+}
+.link-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ok);
+}
+.link-row[data-state='missing'] .link-dot {
+  background: var(--bad);
+}
+.link-row[data-state='unknown'] .link-dot {
+  background: var(--idle);
+}
+.link-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.link-name small {
+  color: var(--mantine-color-dimmed);
+  font-size: 11px;
+}
+.link-count {
+  max-width: 50%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--mantine-color-dimmed);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11.5px;
+}
+.issue-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: var(--r-inner);
+  background: var(--error-container);
+  color: var(--on-error-container);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.issue-row svg {
+  flex: none;
+  margin-top: 3px;
+}
+.issue-row[data-unavailable] {
+  background: var(--panel-soft);
+  color: var(--mantine-color-text);
+}
+.issue-row small {
+  display: block;
+  font-size: 11.5px;
+  opacity: 0.85;
+}
+.inspector-issues-toggle.mantine-Button-root {
+  align-self: flex-start;
+  max-width: 100%;
+  height: auto;
+  min-height: var(--button-height);
+  padding-block: 3px;
+}
+.inspector-issues-toggle .mantine-Button-label {
+  height: auto;
+  white-space: normal;
+}
+.inspector-accordion .mantine-Accordion-content {
+  padding-inline: 0;
+}
+.inspector-accordion .mantine-Accordion-control {
+  padding-inline: 0;
+}
+.inspector-heading:focus {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.graph-fullscreen {
+  --graph-height: calc(100dvh - 142px);
+  border: 0;
+  border-radius: 0;
+}
+.upgrade-view {
+  width: 100%;
+}
+/* Steps down the side, the work in the rest of the width. */
+.upgrade-layout {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+}
+.upgrade-rail {
+  position: sticky;
+  top: 16px;
+}
+.history-view,
+.contracts-view {
+  width: 100%;
+  min-width: 0;
+}
+.upgrade-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr));
+  gap: 10px;
+}
+.upgrade-choice {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  border-radius: var(--r-card);
+  background: var(--panel);
+  transition: background-color 0.16s ease;
+}
+.upgrade-choice:hover {
+  background: var(--panel-soft);
+}
+.upgrade-choice:hover .tile:not([data-kind='core']) {
+  background: var(--raise);
+}
+.upgrade-choice-text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.upgrade-choice-go {
+  flex: none;
+  color: var(--mantine-color-dimmed);
+  transition: translate 0.16s ease;
+}
+.upgrade-choice:hover .upgrade-choice-go {
+  color: var(--primary);
+}
+@media (hover: hover) and (pointer: fine) {
+  .upgrade-choice:hover .upgrade-choice-go {
+    translate: 3px 0;
+  }
+}
+.upgrade-choice b {
+  display: block;
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+.upgrade-choice small,
+.upgrade-choice code {
+  color: var(--mantine-color-dimmed);
+  font-size: 0.75rem;
+}
+.upgrade-choice code {
+  font-family: 'JetBrains Mono', monospace;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 600px) {
+  .upgrade-choice {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 4px 14px;
+    text-align: start;
+  }
+  .upgrade-choice > .tile,
+  .upgrade-choice-go {
+    grid-row: 1 / span 2;
+  }
+  .upgrade-choice-text,
+  .upgrade-choice > code {
+    grid-column: 2;
+  }
+  .upgrade-choice-go {
+    grid-column: 3;
+  }
+}
+.contracts-toolbar > .mantine-TextInput-root {
+  width: 320px;
+  max-width: 100%;
+}
+.contracts-table-wrap {
+  max-height: calc(100dvh - 190px);
+  overflow: auto;
+  scrollbar-color: var(--mantine-color-dimmed) transparent;
+  scrollbar-gutter: stable;
+  border-radius: 0;
+  background: transparent;
+}
+.contracts-table {
+  border-collapse: separate;
+  border-spacing: 0 2px;
+}
+.contracts-table th,
+.contracts-table td {
+  vertical-align: middle;
+  white-space: nowrap;
+  padding-inline: 14px;
+}
+.contracts-table th {
+  background: var(--canvas);
+}
+.contracts-table td:first-child {
+  white-space: normal;
+  border-radius: 8px 0 0 8px;
+}
+.contracts-table td:last-child {
+  width: 1%;
+  border-radius: 0 8px 8px 0;
+}
+.contracts-table tbody tr:last-child {
+  border-bottom: 0;
+}
+.contracts-table .contracts-group th {
+  padding-block: 20px 6px;
+  color: var(--mantine-color-text);
+  font-size: 13px;
+  font-weight: 600;
+}
+.contracts-table tbody:first-of-type .contracts-group th {
+  padding-top: 12px;
+}
+.contracts-table .contracts-group {
+  border-bottom: 0;
+}
+.contracts-table .contracts-group:hover {
+  background: transparent;
+}
+.contracts-action {
+  width: 1%;
+  text-align: right;
+}
+.contract-name {
+  height: auto;
+  min-height: 26px;
+  max-width: 100%;
+  margin-inline-start: -8px;
+  color: var(--mantine-color-text);
+  font-weight: 600;
+  justify-self: start;
+  justify-content: flex-start;
+  text-align: start;
+}
+.contract-name .mantine-Button-label {
+  /* Mantine clips the label box, which cuts descenders at this compact height. */
+  overflow: visible;
+  height: auto;
+  line-height: 1.45;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.contracts-view .mantine-ActionIcon-root {
+  flex-shrink: 0;
+}
+.contract-cards {
+  display: none;
+}
+main h1.mantine-Title-root {
+  font-size: 1.625rem;
+}
+.mantine-Table-th {
+  color: var(--mantine-color-dimmed);
+  font-size: 12px;
+  font-weight: 600;
+}
+/* Mantine pieces follow the same tonal roles. */
+.mantine-Table-table {
+  --table-border-color: transparent;
+  --table-hover-color: var(--panel-soft);
+}
+.mantine-Table-tr {
+  border: 0;
+}
+.mantine-Accordion-root {
+  border: 0;
+}
+.mantine-Accordion-item {
+  border: 0;
+  border-radius: 8px;
+  margin-block: 4px;
+}
+.mantine-Accordion-item[data-active] {
+  background: var(--panel-soft);
+}
+.mantine-Accordion-control:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -3px;
+  border-radius: 8px;
+}
+/* Keep field boundaries visible at rest and retain a separate focus ring. */
+.mantine-Input-input:not([data-variant='unstyled']) {
+  --input-bg: var(--panel-soft);
+  --input-bd-focus: var(--focus-ring);
+}
+.mantine-Input-input:not([data-variant='unstyled'], [data-error], [data-success], [data-disabled], :disabled) {
+  --input-bd: var(--control-outline);
+}
+.auth-panel .mantine-PasswordInput-innerInput {
+  color: var(--mantine-color-text);
+}
+.mantine-Checkbox-input:not(:checked, :disabled, [data-indeterminate]) {
+  border-color: var(--control-outline);
+}
+:is(input.mantine-Input-input, textarea.mantine-Input-input, .inspector-collection input):focus-visible,
+.mantine-PasswordInput-input:has(.mantine-PasswordInput-innerInput:focus-visible) {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+:is(.mantine-Input-input, .mantine-PasswordInput-innerInput, .inspector-collection input):not(:disabled, [data-disabled])::placeholder {
+  color: var(--mantine-color-dimmed);
+  opacity: 1;
+}
+.panel .mantine-Input-input:not([data-variant='unstyled']),
+.graph-toolbar .mantine-Input-input,
+.contracts-toolbar .mantine-Input-input {
+  --input-bg: var(--raise);
+}
+.contracts-toolbar .mantine-Input-input,
+.graph-toolbar .mantine-Input-input {
+  border-radius: 8px;
+}
+.mantine-Modal-content,
+.mantine-Popover-dropdown,
+.mantine-Select-dropdown,
+.mantine-Menu-dropdown,
+.mantine-Tooltip-tooltip {
+  border: 0;
+  background: var(--raise);
+  color: var(--mantine-color-text);
+  box-shadow: 0 8px 28px rgb(0 0 0 / 0.18);
+}
+.mantine-Modal-header {
+  background: var(--raise);
+}
+.inspection-dialog-content,
+.mantine-Modal-content:has(.map-help-body) {
+  scrollbar-color: var(--mantine-color-dimmed) transparent;
+  scrollbar-gutter: stable;
+}
+.mantine-Select-option {
+  border-radius: 12px;
+}
+.mantine-Stepper-root {
+  padding: 18px 20px;
+  border-radius: var(--r-card);
+  background: var(--panel);
+}
+.mantine-Stepper-stepIcon[data-completed] {
+  --stepper-icon-color: var(--on-primary);
+}
+.mantine-Alert-root {
+  border: 0;
+}
+@media (max-width: 1500px) {
+  /* The block number already dates the snapshot; the clock time is the first thing to go. */
+  .chip-date {
+    display: none;
+  }
+}
+@media (max-width: 1100px) {
+  .graph-tip {
+    visibility: hidden;
+  }
+}
+@media (max-width: 900px) {
+  .graph-panel {
+    --graph-height: 440px;
+  }
+  .upgrade-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .upgrade-rail {
+    position: static;
+  }
+  .issue-strip {
+    flex-wrap: wrap;
+    padding-block: 8px;
+  }
+  .issue-chip {
+    white-space: normal;
+  }
+  .hero-stats {
+    flex: 1 1 100%;
+  }
+  .stat {
+    flex: 1;
+    min-width: 0;
+  }
+  .sidebar-resizer {
+    display: none;
+  }
+  .graph-workspace {
+    grid-template-columns: 1fr;
+  }
+  .graph-inspector {
+    max-height: 420px;
+  }
+  .graph-fullscreen {
+    --graph-height: 50dvh;
+  }
+  .graph-fullscreen .graph-inspector {
+    max-height: 40dvh;
+  }
+  .two-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .checkout-label {
+    display: none;
+  }
+}
+@media (max-width: 600px) {
+  .contracts-table-wrap {
+    display: none;
+  }
+  .contract-cards {
+    display: grid;
+    gap: 24px;
+  }
+  .contract-card-group {
+    overflow: hidden;
+    border-radius: 0;
+    background: transparent;
+  }
+  .contracts-group-label {
+    margin: 0;
+    padding: 14px 16px 4px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--mantine-color-dimmed);
+  }
+  .contract-card {
+    display: grid;
+    gap: 8px;
+    min-width: 0;
+    padding: 14px 16px;
+  }
+  .contract-card + .contract-card {
+    margin-block-start: 4px;
+  }
+  .app-header {
+    margin: 10px 12px 0;
+    padding: 8px;
+    gap: 8px;
+    flex-wrap: wrap;
+    border-radius: 24px;
+  }
+  .brand-product {
+    display: none;
+  }
+  /* The nav takes its own row so its labels are never squeezed by the wallet button. */
+  .app-nav {
+    order: 3;
+    flex: 0 0 100%;
+    justify-content: space-between;
+    gap: 2px;
+  }
+  /* Four sections fit a phone once the icons step aside; one more and the row has to scroll. */
+  .app-nav a {
+    flex: 1;
+    justify-content: center;
+    height: 36px;
+    padding: 0 4px;
+    font-size: 13px;
+  }
+  .app-nav a svg {
+    display: none;
+  }
+  main {
+    padding: 12px;
+  }
+  .panel,
+  .hero {
+    padding: 16px;
+  }
+  .hero-actions {
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+  }
+  /* The wallet button keeps its label; the brand gives up the space instead. */
+  .brand {
+    flex: 0 1 auto;
+  }
+  .contracts-toolbar > .mantine-TextInput-root,
+  .graph-focus,
+  .graph-query {
+    width: 100%;
+  }
+  .graph-panel {
+    --graph-height: 400px;
+  }
+  .graph-fullscreen {
+    --graph-height: 45dvh;
+  }
+  .mantine-Input-input {
+    font-size: max(16px, 1rem) !important;
+  }
+  .inspector-collection input {
+    font-size: max(16px, 1rem);
+  }
+  .upgrade-steps {
+    container: upgrade-steps / inline-size;
+    font-size: var(--mantine-font-size-md);
+  }
+  .upgrade-steps .mantine-Stepper-steps {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 5px;
+  }
+  .upgrade-steps .mantine-Stepper-separator {
+    display: none;
+  }
+  .upgrade-steps .mantine-Stepper-step {
+    flex-direction: column;
+    align-items: center;
+    align-self: stretch;
+    gap: 5px;
+    text-align: center;
+  }
+  .upgrade-steps .mantine-Stepper-stepBody {
+    margin-inline: 0;
+  }
+  .upgrade-steps .mantine-Stepper-stepLabel,
+  .upgrade-steps .mantine-Stepper-stepIcon {
+    font-size: calc(0.75rem * var(--mantine-scale));
+  }
+  .upgrade-steps .mantine-Stepper-stepIcon {
+    --stepper-icon-size: calc(1.75rem * var(--mantine-scale));
+  }
+  @container upgrade-steps (width <= 15em) {
+    .upgrade-steps .mantine-Stepper-steps {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .upgrade-steps .mantine-Stepper-step {
+      flex-direction: row;
+      text-align: start;
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0s !important;
+    transition-duration: 0s !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Workbench screens and operator safety: deployment identity, execution checklist, wallet checks and removals. */
+.env-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 10px;
+  border-radius: var(--r-pill);
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+/* Production is the one deployment where a mistake is real, so its badge carries the strongest tone on the page. */
+.env-badge[data-env='Production'] {
+  background: var(--mantine-color-text);
+  color: var(--mantine-color-body);
+}
+.context-bar {
+  position: sticky;
+  top: 8px;
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border-radius: var(--r-card);
+  background: var(--panel);
+}
+.context-deployment {
+  margin-right: 2px;
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+.context-deployment,
+.context-bar .chip {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.context-bar .chip {
+  flex-wrap: wrap;
+  gap: 0 6px;
+  height: auto;
+  min-height: 26px;
+  padding-block: 3px;
+  white-space: normal;
+}
+.context-bar .chip b {
+  min-width: 0;
+}
+.context-bar .chip[data-tone='warn'] {
+  color: var(--warn);
+}
+.prompt-facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 4px 16px;
+  margin: 0;
+  font-size: 13px;
+}
+.prompt-facts > div {
+  display: contents;
+}
+.prompt-facts dt {
+  color: var(--mantine-color-dimmed);
+}
+.prompt-facts dd {
+  margin: 0;
+}
+.prompt-facts code,
+.exec-step-body code {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+}
+.check-list {
+  display: grid;
+  gap: 6px;
+  margin: 16px 0 0;
+  padding: 10px 14px;
+  border-radius: var(--r-inner);
+  background: var(--panel-soft);
+  list-style: none;
+  font-size: 13px;
+}
+.check-list li::before {
+  display: inline-block;
+  width: 18px;
+  content: '✓';
+  color: var(--ok);
+  font-weight: 700;
+}
+.check-list li[data-ok='false']::before {
+  content: '!';
+  color: var(--warn);
+}
+.exec-steps {
+  display: grid;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+.exec-steps li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  gap: 12px;
+  margin-block: 3px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--panel-soft);
+  counter-increment: step;
+}
+.exec-steps li::before {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--r-pill);
+  background: var(--panel-soft);
+  color: var(--mantine-color-dimmed);
+  content: counter(step);
+  font-size: 12px;
+  font-weight: 700;
+}
+.exec-steps li[data-state='done']::before {
+  background: var(--secondary-container);
+  color: var(--ok);
+  content: '✓';
+}
+.exec-step-body {
+  display: grid;
+  flex: 1 1 min(11rem, calc(100% - 36px));
+  gap: 4px;
+  min-width: 0;
+}
+.exec-steps .mantine-Badge-root {
+  margin-inline-start: auto;
+  max-width: 100%;
+  height: auto;
+  min-height: var(--badge-height);
+  padding-block: 2px;
+}
+.exec-steps .mantine-Badge-label {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.removal-group {
+  margin-block: 6px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--panel-soft);
+}
+.removal-row {
+  display: flex;
+  gap: 12px;
+  padding: 3px 0 0 4px;
+  font-size: 13px;
+}
+.removal-row code {
+  flex: none;
+  color: var(--mantine-color-dimmed);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+}
+.reconnect-row {
+  margin-top: 12px;
+}
+
+/* App shell: section links, the status row under the header, and the plan in progress at the top of History. */
+.app-nav a {
+  text-decoration: none;
+}
+/* Reserve space while idle and let longer progress messages wrap when needed. */
+.status-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  min-height: 40px;
+  padding: 6px 16px;
+  border-radius: var(--r-card);
+}
+.status-row[data-busy] {
+  background: var(--panel);
+}
+.status-row > .mantine-Text-root {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.status-bar {
+  flex: 1 1 80px;
+  max-width: 240px;
+  min-width: min(80px, 100%);
+}
+.status-elapsed {
+  font-variant-numeric: tabular-nums;
+}
+.history-active {
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+}
+@media (max-width: 600px) {
+  .status-row[data-busy] .status-label {
+    flex: 1 1 calc(100% - 32px);
+  }
+}
+/* ---- Wiring map: fullscreen overlay, the strip above the canvas, shortcuts, narrow toolbar ---- */
+/* Fullscreen is the same map pinned over the page, so nothing on it is lost on the way in or out. */
+.graph-panel.graph-fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  overflow: auto;
+  --graph-height: max(240px, var(--graph-fit, calc(100dvh - 142px)));
+}
+/* The scope pill and the empty-state note share one strip, which the fit leaves room for. */
+.graph-top {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  left: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  pointer-events: none;
+}
+.graph-top .graph-scope {
+  position: static;
+  max-width: 100%;
+  pointer-events: auto;
+}
+.graph-top .graph-empty {
+  position: static;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  max-width: 100%;
+  padding: 6px 6px 6px 14px;
+  border-radius: var(--r-pill);
+  background: var(--panel-soft);
+  text-align: left;
+  pointer-events: auto;
+}
+.graph-empty .mantine-Text-root {
+  overflow-wrap: anywhere;
+}
+.graph-empty .mantine-Button-root {
+  max-width: 100%;
+  height: auto;
+  min-height: var(--button-height);
+}
+.graph-empty .mantine-Button-label {
+  height: auto;
+  white-space: normal;
+}
+.map-help-body {
+  display: grid;
+  gap: 14px;
+}
+.map-help {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  margin: 0;
+  font-size: var(--mantine-font-size-sm);
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.map-help > div {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  column-gap: 12px;
+}
+.map-help dt {
+  font-weight: 600;
+}
+.map-help dd {
+  margin: 0;
+  color: var(--mantine-color-dimmed);
+}
+.map-help-note {
+  margin-block-start: 6px;
+}
+@media (max-width: 480px) {
+  .map-help > div {
+    grid-template-columns: minmax(0, 1fr);
+    column-gap: 0;
+  }
+}
+/* At laptop widths the tools keep one line and the chips scroll sideways on the next, so the map starts higher. */
+@media (max-width: 1280px) {
+  .graph-panel .graph-toolbar {
+    gap: 8px;
+    padding: 8px 12px;
+  }
+  .graph-toolbar .seg button {
+    height: 28px;
+    padding: 0 11px;
+  }
+  .graph-panel .graph-focus {
+    width: 210px;
+  }
+  .graph-panel .graph-query {
+    flex: 1 1 120px;
+    width: auto;
+    min-width: 120px;
+  }
+  .graph-panel .graph-filters {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding: 3px 2px;
+    scrollbar-width: none;
+  }
+  .graph-panel .graph-filters > * {
+    flex: none;
+  }
+  .graph-panel .filter-chip {
+    height: 28px;
+    padding: 0 10px;
+  }
+}
+@media (max-width: 900px) {
+  .graph-panel.graph-fullscreen {
+    --graph-height: 50dvh;
+  }
+}
+@media (max-width: 600px) {
+  .graph-panel.graph-fullscreen {
+    --graph-height: 45dvh;
+  }
+  .graph-legend .graph-tip {
+    display: none;
+  }
+  .graph-panel .graph-focus,
+  .graph-panel .graph-query {
+    flex: 1 1 100%;
+    width: 100%;
+  }
+}
+/* ---- End of wiring map ---- */
+
+/* Compact app chrome leaves the viewport to the current maintenance task. */
+.app-header {
+  min-height: 44px;
+  margin: 0;
+  padding: 5px 16px;
+  gap: 12px;
+  border-radius: 0;
+  background: transparent;
+  flex-wrap: nowrap;
+}
+.brand {
+  flex: none;
+  gap: 8px;
+}
+.brand-mark {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  background: transparent;
+}
+.brand-mark img {
+  width: 18px;
+  height: 18px;
+}
+.brand-name {
+  font-size: 0.75rem;
+}
+.app-nav {
+  flex: 1;
+  gap: 4px;
+  margin-inline-start: 8px;
+  order: initial;
+}
+.app-nav a {
+  flex: none;
+  height: auto;
+  min-height: 30px;
+  padding: 0 10px;
+  font-size: 0.8125rem;
+  border-radius: 8px;
+}
+.app-nav a.current {
+  background: transparent;
+  color: var(--mantine-color-text);
+  font-weight: 650;
+}
+.app-nav a svg {
+  display: none;
+}
+main {
+  min-height: 0;
+  padding: 8px 16px 12px;
+}
+.workspace-heading {
+  min-height: 42px;
+  padding: 0 0 6px;
+  gap: 12px;
+  flex-wrap: nowrap;
+}
+.workspace-heading > .hero-main {
+  flex: 1 1 220px;
+  min-width: 140px;
+  max-width: 420px;
+  gap: 0;
+}
+.deployment-picker-target.mantine-UnstyledButton-root {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 2rem;
+  padding-block: 0.375rem;
+  padding-inline-end: 4px;
+  border-radius: var(--r-inner);
+  font-size: 0.875rem;
+  font-weight: 650;
+  line-height: 1.25;
+  text-align: start;
+}
+.deployment-picker-target > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.deployment-picker-target > svg {
+  flex: none;
+  color: var(--mantine-color-dimmed);
+}
+.deployment-picker-target:disabled {
+  color: var(--mantine-color-disabled-color);
+  cursor: not-allowed;
+}
+.deployment-picker-target:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.workspace-toolbar {
+  flex: 0 1 auto;
+  gap: 0;
+}
+.workspace-toolbar .mantine-Tabs-list {
+  width: auto;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--panel);
+  flex-wrap: nowrap;
+  gap: 2px;
+}
+.workspace-toolbar .mantine-Tabs-tab {
+  flex: none;
+  min-height: 32px;
+  height: auto;
+  padding: 0 10px;
+  font-size: 0.8125rem;
+  border-radius: 8px;
+}
+.workspace-toolbar .mantine-Tabs-tab[data-active] {
+  background: var(--raise);
+  color: var(--mantine-color-text);
+}
+.workspace-actions {
+  margin-inline-start: auto;
+  flex: none;
+  max-width: 100%;
+}
+.workspace-status {
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+.inventory-filters-toggle.mantine-Button-root[aria-expanded='true'] {
+  background: var(--mantine-color-default-hover);
+}
+.workspace-tabs > .mantine-Tabs-panel {
+  padding-top: 0;
+}
+.graph-panel {
+  --graph-height: max(320px, var(--graph-fit, calc(100dvh - 158px)));
+  border-radius: 12px;
+}
+.graph-panel .graph-toolbar {
+  min-height: 44px;
+  padding: 6px 10px;
+  gap: 8px;
+}
+.graph-toolbar .mantine-Button-root {
+  height: 1.875rem;
+  padding-inline: 10px;
+  font-size: 0.75rem;
+}
+.graph-toolbar .mantine-ActionIcon-root {
+  width: 30px;
+  height: 30px;
+}
+.graph-toolbar .mantine-TextInput-input {
+  min-height: 1.875rem;
+  height: 1.875rem;
+  font-size: 0.8125rem;
+}
+.graph-toolbar .graph-query input::placeholder,
+.contracts-toolbar input::placeholder {
+  color: transparent;
+}
+.contracts-scroll-cue {
+  display: none;
+}
+@media (width >= 1024px) {
+  .graph-panel .graph-toolbar {
+    padding: 8px 12px;
+  }
+  .auth-panel .mantine-PasswordInput-input:has(.mantine-PasswordInput-innerInput:focus-visible) {
+    outline-offset: -2px;
+  }
+  .contracts-toolbar {
+    align-items: center;
+  }
+  .graph-toolbar .graph-query .mantine-TextInput-label,
+  .contracts-toolbar .mantine-TextInput-label {
+    display: none;
+  }
+  .graph-toolbar .graph-query input::placeholder,
+  .contracts-toolbar input::placeholder {
+    color: var(--mantine-color-dimmed);
+  }
+  .graph-toolbar .graph-query input:focus,
+  .contracts-toolbar input:focus {
+    border-color: var(--focus-ring);
+    box-shadow: inset 0 0 0 1px var(--focus-ring);
+    outline: none;
+  }
+  .graph-toolbar .mantine-ActionIcon-root {
+    width: 1.875rem;
+    height: 1.875rem;
+  }
+  .contracts-toolbar .mantine-TextInput-input,
+  .contracts-toolbar .inventory-filters-toggle {
+    min-height: 2.25rem;
+    height: 2.25rem;
+  }
+  .contracts-table-wrap {
+    max-height: calc(100dvh - 13.5rem);
+  }
+  .contracts-scroll-cue {
+    display: block;
+  }
+  .mantine-Table-th {
+    font-size: var(--mantine-font-size-xs);
+  }
+  .contracts-table .contracts-group th {
+    font-size: 0.8125rem;
+  }
+  .address {
+    font-size: var(--mantine-font-size-xs);
+  }
+  .graph-scroll {
+    min-height: 1.625rem;
+    height: auto;
+    font-size: var(--mantine-font-size-xs);
+  }
+  .history-status-cell .mantine-Badge-root {
+    width: max-content;
+    max-width: 18ch;
+  }
+  .history-status-cell .mantine-Badge-label {
+    overflow-wrap: normal;
+  }
+}
+@media (width >= 1024px) and (forced-colors: active) {
+  .graph-toolbar .graph-query input:focus-visible,
+  .contracts-toolbar input:focus-visible,
+  .auth-panel .mantine-PasswordInput-input:has(.mantine-PasswordInput-innerInput:focus-visible) {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+    box-shadow: none;
+  }
+}
+.inspector-accordion .mantine-Accordion-item[data-active] {
+  background: transparent;
+}
+.map-key-bar {
+  padding: 3px 8px;
+  min-height: 30px;
+}
+.map-tools-menu .mantine-Button-inner {
+  justify-content: flex-start;
+}
+.map-tools-menu .mantine-Button-section[data-position='left'] {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: 1.25em;
+}
+.map-tools-menu .mantine-Button-root,
+.connection-nav-button.mantine-Button-root {
+  height: auto;
+  min-height: var(--button-height);
+  min-width: 0;
+  max-width: 100%;
+  padding-block: 3px;
+}
+.connection-nav-button.connection-back {
+  max-width: calc(100% - 2rem);
+}
+.connection-detail-status .mantine-Badge-root {
+  flex: 0 0 auto;
+  max-width: 100%;
+  height: auto;
+  min-height: var(--badge-height);
+}
+.connection-detail-status .mantine-Badge-label {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.map-tools-menu .mantine-Button-label,
+.connection-nav-button .mantine-Button-label {
+  height: auto;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+.connection-endpoint.mantine-UnstyledButton-root {
+  display: inline;
+  max-width: 100%;
+  vertical-align: baseline;
+  color: inherit;
+  font: inherit;
+  overflow-wrap: anywhere;
+}
+.connection-endpoint:hover,
+.connection-endpoint:focus-visible {
+  text-decoration: underline;
+}
+@media (hover: none) {
+  .connection-endpoint {
+    text-decoration: underline;
+    text-decoration-color: var(--mantine-color-dimmed);
+  }
+}
+.connection-relation {
+  color: var(--mantine-color-dimmed);
+  font-weight: 400;
+}
+.inspector {
+  padding: 16px;
+  gap: 12px;
+}
+.inspector-heading {
+  display: inline;
+  align-self: flex-start;
+  font-size: 1.125rem;
+  font-weight: 650;
+  line-height: 1.4;
+  margin-inline-end: 30px;
+  overflow-wrap: anywhere;
+}
+.graph-inspector .inspector-heading {
+  margin-inline-end: 0;
+}
+@container inspector (width < 15rem) {
+  .connection-inspector {
+    padding-inline: 12px;
+    gap: 8px;
+  }
+}
+.inspector-heading:focus {
+  outline: none;
+}
+.inspector-heading:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 4px;
+  border-radius: 3px;
+}
+.app-nav a:focus-visible,
+.seg-tabs .mantine-Tabs-tab:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.inspector .address {
+  font-size: 0.75rem;
+  background: transparent;
+  padding-inline: 0;
+}
+.inspector .mantine-Accordion-control {
+  min-height: 44px;
+  padding-block: 10px;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+.inspector .mantine-Accordion-label {
+  padding-block: 0;
+}
+.inspector-exception {
+  color: var(--warn);
+}
+.inspector-safe-owners > summary {
+  cursor: pointer;
+  font-size: 0.8125rem;
+  padding-block: 6px;
+}
+.inspector-safe-owners > summary:focus-visible,
+.completed-steps > summary:focus-visible,
+.upgrade-facet-details > summary:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.upgrade-flow {
+  width: 100%;
+  max-width: 1200px;
+  margin-inline: auto;
+}
+.app-header > .mantine-Button-root,
+.header-tools > .mantine-Button-root,
+.upgrade-flow .panel > .mantine-Group-root > .mantine-Button-root[data-variant='subtle'] {
+  max-width: 100%;
+  height: auto;
+  min-height: var(--button-height);
+  padding-block: 0.25em;
+  line-height: 1.25;
+}
+.app-header > .mantine-Button-root .mantine-Button-label,
+.header-tools > .mantine-Button-root .mantine-Button-label,
+.upgrade-flow .panel > .mantine-Group-root > .mantine-Button-root[data-variant='subtle'] .mantine-Button-label {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.upgrade-steps {
+  max-width: 680px;
+  margin-block: 8px 18px;
+}
+.upgrade-facet-details {
+  margin-top: 6px;
+}
+.upgrade-facet-details > summary,
+.comparison-raw > summary {
+  cursor: pointer;
+  color: var(--mantine-color-dimmed);
+  font-size: 12px;
+  padding-block: 6px;
+}
+.contracts-identity {
+  display: grid;
+  gap: 2px;
+}
+.contracts-view {
+  max-width: 960px;
+  margin-inline: auto;
+}
+.contracts-description:empty {
+  display: none;
+}
+.contracts-table .address,
+.contract-card .address {
+  padding: 0;
+  background: transparent;
+  white-space: nowrap;
+  font-size: 12px;
+}
+.contracts-table td:last-child > .mantine-Stack-root > .mantine-Group-root {
+  justify-content: flex-end;
+}
+.contracts-table th:last-child {
+  text-align: end;
+  padding-inline-end: 74px;
+}
+.contracts-table .contracts-group th {
+  text-align: start;
+}
+.contracts-filters {
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--panel);
+}
+.comparison-details {
+  container-type: inline-size;
+}
+.comparison-facets {
+  width: max-content;
+  max-width: 100%;
+}
+.comparison-facets td {
+  overflow-wrap: anywhere;
+  padding-inline: min(var(--table-horizontal-spacing, 0.625rem), 2vw);
+}
+.comparison-facets .mantine-Badge-root {
+  width: max-content;
+  max-width: 100%;
+}
+@container (max-width: 15rem) {
+  .comparison-facets {
+    width: 100%;
+  }
+  .comparison-facets tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .comparison-facets td:first-child {
+    flex-basis: 100%;
+    padding-bottom: 0;
+  }
+}
+.comparison-selectors {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: var(--mantine-spacing-md);
+}
+.comparison-selector {
+  overflow-wrap: anywhere;
+}
+.deployment-option {
+  align-items: flex-start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.deployment-option[data-combobox-selected] {
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+  box-shadow: inset 0 0 0 2px var(--focus-ring);
+}
+.deployment-option > svg {
+  flex: none;
+  margin-top: 0.2em;
+}
+.deployment-option > div {
+  min-width: 0;
+}
+@media (width >= 1024px) {
+  .deployment-options {
+    --deployment-options-max-height: min(20rem, 50dvh);
+  }
+  .deployment-option.mantine-Combobox-option {
+    display: flex;
+    gap: var(--mantine-spacing-xs);
+  }
+}
+.deployment-scroll-thumb.mantine-ScrollArea-thumb {
+  background: var(--mantine-color-dimmed);
+}
+.deployment-settings-identity {
+  overflow-wrap: anywhere;
+}
+.deployment-settings-actions > .mantine-Button-root {
+  max-width: 100%;
+  height: auto;
+  min-height: var(--button-height);
+  padding-block: 0.25em;
+}
+.deployment-settings-actions .mantine-Button-label {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.25;
+}
+.completed-steps {
+  margin-top: 12px;
+}
+.completed-steps > summary {
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--mantine-color-dimmed);
+  padding-block: 6px;
+}
+@media (760px < width <= 1100px) {
+  .workspace-heading {
+    flex-wrap: wrap;
+  }
+
+  .workspace-heading > .hero-main:first-child {
+    flex-basis: 100%;
+    max-width: none;
+  }
+
+  .workspace-toolbar {
+    max-width: 100%;
+  }
+
+  .workspace-toolbar .mantine-Tabs-list {
+    flex-wrap: wrap;
+  }
+
+  .workspace-actions {
+    justify-content: flex-end;
+  }
+
+  .workspace-actions > .mantine-Button-root {
+    max-width: 100%;
+    height: auto;
+    min-height: var(--button-height);
+    padding-block: 0.25em;
+  }
+
+  .workspace-actions .mantine-Button-label {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (max-width: 760px) {
+  .workspace-heading {
+    flex-wrap: wrap;
+    gap: 6px 12px;
+  }
+  .workspace-heading > .hero-main {
+    max-width: none;
+  }
+  .workspace-toolbar {
+    flex: 1 1 100%;
+  }
+  .workspace-actions > .mantine-Button-root {
+    max-width: 100%;
+    height: auto;
+    min-height: var(--button-height);
+    padding-block: 0.25em;
+  }
+  .workspace-actions .mantine-Button-label {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+@media (max-width: 600px) {
+  .app-header {
+    padding-inline: 10px;
+    gap: 6px;
+    border-radius: 0;
+    flex-wrap: wrap;
+  }
+  .brand-name {
+    display: none;
+  }
+  .app-nav {
+    flex: 1 1 auto;
+    min-width: 0;
+    flex-wrap: wrap;
+    margin-inline-start: 0;
+    justify-content: flex-start;
+  }
+  .app-nav a {
+    flex: 0 1 auto;
+    max-width: 100%;
+    padding-inline: 8px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .app-header > .mantine-Button-root {
+    margin-inline-start: auto;
+  }
+  main {
+    padding: 6px 8px 10px;
+  }
+  .workspace-heading {
+    gap: 4px 8px;
+    padding-bottom: 4px;
+  }
+  .workspace-heading > .hero-main {
+    flex-basis: 100%;
+  }
+  .workspace-actions {
+    margin-inline-start: 0;
+  }
+  .workspace-toolbar .mantine-Tabs-list {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+  .workspace-toolbar .mantine-Tabs-tab {
+    flex: 1;
+    padding-inline: 6px;
+  }
+  .graph-panel .graph-toolbar {
+    padding: 6px 8px;
+  }
+  .graph-panel .graph-query {
+    min-width: 0;
+  }
+}
+
+/* Details are a bounded overlay; the map keeps the whole work area. */
+.graph-workspace {
+  display: block;
+  position: relative;
+}
+.graph-inspector {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: var(--sidebar-width, 360px);
+  max-height: calc(var(--graph-height) - 24px);
+  background: var(--panel);
+  border: 0;
+  border-radius: 12px;
+  box-shadow: 0 12px 40px rgb(0 0 0 / 0.2);
+  z-index: 2;
+}
+.sidebar-resizer {
+  position: absolute;
+  top: 20px;
+  right: calc(var(--sidebar-width, 360px) + 12px);
+  width: 8px;
+  height: 48px;
+  border: 0;
+  background: transparent;
+  z-index: 3;
+}
+@media (max-width: 900px) {
+  .graph-inspector,
+  .graph-fullscreen .graph-inspector {
+    top: auto;
+    right: 10px;
+    bottom: calc(var(--graph-footer-height, 30px) + var(--graph-zoom-height, 42px) + 22px);
+    width: min(380px, calc(100% - 20px));
+    max-height: min(55dvh, calc(var(--graph-height) * 0.6));
+  }
+  .sidebar-resizer {
+    display: none;
+  }
+}
+.graph-panel.graph-fullscreen {
+  --graph-height: max(280px, var(--graph-fit, calc(100dvh - 80px)));
+}

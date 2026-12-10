@@ -1,19 +1,20 @@
 import { expect } from "chai"
 import { ZeroAddress, TypedDataDomain, toUtf8Bytes } from "ethers"
 
-import type { InstantLayer } from "../src/types/index.js"
 import { initializeFixture } from "./Initialize.fixture.js"
+import { scalarGetterSlot } from "./helpers/diamond-storage.js"
 import { ethers } from "./helpers/hardhat-connection.js"
 import { cloneTypes } from "./helpers/instantLayerEIP712Types.js"
+import type { InstantLayer } from "./helpers/instantLayerTypes.js"
 import { loadFixture, time } from "./helpers/network-helpers.js"
 import { QuoteStatus } from "./models/Enums.js"
 import { Hedger } from "./models/Hedger.js"
 import { RunContext } from "./models/RunContext.js"
 import { User } from "./models/User.js"
-import { limitOpenRequestBuilder, OpenRequest } from "./models/requestModels/OpenRequest.js"
-import { limitQuoteRequestBuilder, QuoteRequest } from "./models/requestModels/QuoteRequest.js"
-import { decimal, getBlockTimestamp } from "./utils/Common.js"
-import { getDummyPairUpnlAndPriceSig, getDummySingleUpnlSig } from "./utils/SignatureUtils.js"
+import { limitOpenRequestBuilder, marketOpenRequestBuilder, OpenRequest } from "./models/requestModels/OpenRequest.js"
+import { limitQuoteRequestBuilder, marketQuoteRequestBuilder, QuoteRequest } from "./models/requestModels/QuoteRequest.js"
+import { decimal, getBlockTimestamp, getTradingFeeAtPrice } from "./utils/Common.js"
+import { getDummyPairUpnlAndPriceSig, getDummySingleUpnlAndPriceSig, getDummySingleUpnlSig } from "./utils/SignatureUtils.js"
 
 // ════════════════════════════════════════════════════════════════════════════════
 // CONSTANTS
@@ -115,32 +116,9 @@ export function shouldBehaveLikeInstantOpenMode(): void {
 			.build()
 		requestOpenQuote = limitOpenRequestBuilder().build()
 
-		const { partyAFacet, partyBPositionActionsFacet, partyBQuoteActionsFacet, bindingFacet } = context
-
-		quoteCallData = partyAFacet.interface.encodeFunctionData("sendQuoteWithAffiliate", [
-			requestSendQuote.partyBWhiteList,
-			requestSendQuote.symbolId,
-			requestSendQuote.positionType,
-			requestSendQuote.orderType,
-			requestSendQuote.price,
-			requestSendQuote.quantity,
-			requestSendQuote.cva,
-			requestSendQuote.lf,
-			requestSendQuote.partyAmm,
-			requestSendQuote.partyBmm,
-			requestSendQuote.maxFundingRate,
-			await requestSendQuote.deadline,
-			requestSendQuote.affiliate,
-			await requestSendQuote.upnlSig,
-		])
+		const { partyBQuoteActionsFacet, bindingFacet } = context
 
 		lockQuoteCallData = partyBQuoteActionsFacet.interface.encodeFunctionData("lockQuote", [0, await getDummySingleUpnlSig(10n)])
-		openQuoteCallData = partyBPositionActionsFacet.interface.encodeFunctionData("openPosition", [
-			0,
-			requestOpenQuote.filledAmount,
-			requestOpenQuote.openPrice,
-			await getDummyPairUpnlAndPriceSig(10n),
-		])
 		bindToPartyBCallData = bindingFacet.interface.encodeFunctionData("bindToPartyB", [await context.symmioPartyB.getAddress()])
 
 		types = cloneTypes()
@@ -162,6 +140,7 @@ export function shouldBehaveLikeInstantOpenMode(): void {
 		await context.symmioPartyB.connect(partyA1.signer)._approve(context.collateral, decimal(30n))
 		await context.collateral.connect(partyA1.signer).mint(accounts[0].accountAddress, decimal(30n))
 		await context.accountFacet.connect(partyA1.signer).internalTransfer(accounts[0].accountAddress, decimal(1000n))
+		await setSendLockOpenRequests(requestSendQuote, requestOpenQuote)
 
 		// Setup delegation
 		const selectorQuote = quoteCallData.slice(0, 10)
@@ -188,7 +167,7 @@ export function shouldBehaveLikeInstantOpenMode(): void {
 	})
 
 	// Helper: execute send+lock+open template
-	async function executeSendLockOpen(): Promise<void> {
+	async function executeSendLockOpen() {
 		const partyBAddress = await context.symmioPartyB.getAddress()
 
 		const sendOp = createSignedOperation(
@@ -206,7 +185,35 @@ export function shouldBehaveLikeInstantOpenMode(): void {
 		const lockSig = await signOperation(partyB1.signer, domain, types, lockOp)
 		const openSig = await signOperation(partyB1.signer, domain, types, openOp)
 
-		await context.instantLayer.executeTemplate(templateId, [sendOp, lockOp, openOp], [sendSig, lockSig, openSig], [[], [], []], [[], [], []])
+		return await context.instantLayer.executeTemplate(templateId, [sendOp, lockOp, openOp], [sendSig, lockSig, openSig], [[], [], []], [[], [], []])
+	}
+
+	async function setSendLockOpenRequests(sendRequest: QuoteRequest, openRequest: OpenRequest) {
+		requestSendQuote = sendRequest
+		requestOpenQuote = openRequest
+
+		quoteCallData = context.partyAFacet.interface.encodeFunctionData("sendQuoteWithAffiliate", [
+			requestSendQuote.partyBWhiteList,
+			requestSendQuote.symbolId,
+			requestSendQuote.positionType,
+			requestSendQuote.orderType,
+			requestSendQuote.price,
+			requestSendQuote.quantity,
+			requestSendQuote.cva,
+			requestSendQuote.lf,
+			requestSendQuote.partyAmm,
+			requestSendQuote.partyBmm,
+			requestSendQuote.maxFundingRate,
+			await requestSendQuote.deadline,
+			requestSendQuote.affiliate,
+			await requestSendQuote.upnlSig,
+		])
+		openQuoteCallData = context.partyBPositionActionsFacet.interface.encodeFunctionData("openPosition", [
+			0,
+			requestOpenQuote.filledAmount,
+			requestOpenQuote.openPrice,
+			await getDummyPairUpnlAndPriceSig(BigInt(requestOpenQuote.price), BigInt(requestOpenQuote.upnlPartyA), BigInt(requestOpenQuote.upnlPartyB)),
+		])
 	}
 
 	// ──────────────────────────────────────────────────────────────────────────
@@ -370,6 +377,63 @@ export function shouldBehaveLikeInstantOpenMode(): void {
 			const feeCollectorAfter = await context.viewFacet.balanceOf(feeCollector)
 			expect(feeCollectorAfter).to.be.gt(feeCollectorBefore)
 		})
+
+		it("should true up market fee to the executed amount in instantOpenMode", async function () {
+			const MockHook = await ethers.getContractFactory("MockHook")
+			const affiliateHook = await MockHook.deploy()
+			await affiliateHook.waitForDeployment()
+			const affiliate = await context.accountManager.getAddress()
+			await context.controlFacet.connect(context.signers.admin).registerHook(affiliate, await affiliateHook.getAddress())
+
+			const signedMarketPrice = decimal(9n, 17)
+			const openedPrice = decimal(11n, 17)
+			const quoteRequest = marketQuoteRequestBuilder()
+				.partyBWhiteList([await context.symmioPartyB.getAddress()])
+				.affiliate(affiliate)
+				.price(decimal(12n, 17))
+				.upnlSig(getDummySingleUpnlAndPriceSig(signedMarketPrice))
+				.build()
+			await setSendLockOpenRequests(
+				quoteRequest,
+				marketOpenRequestBuilder().filledAmount(quoteRequest.quantity).openPrice(openedPrice).price(signedMarketPrice).build(),
+			)
+
+			const feeCollector = await context.viewFacet.getFeeCollector(affiliate)
+			const feeCollectorBefore = await context.viewFacet.balanceOf(feeCollector)
+			const allocatedBefore = (await context.viewFacet.balanceInfoOfPartyA(accounts[0].accountAddress))[0]
+			await context.instantLayer.setTemplateInstantOpenMode(templateId, true)
+			await executeSendLockOpen()
+
+			const quote = await context.viewFacetQuote.getQuote(1)
+			const expectedExecutedFee = getTradingFeeAtPrice(quote.quantity, openedPrice, quote.tradingFee)
+			const feeCollectorAfter = await context.viewFacet.balanceOf(feeCollector)
+			const allocatedAfter = (await context.viewFacet.balanceInfoOfPartyA(quote.partyA))[0]
+			expect(allocatedBefore - allocatedAfter).to.equal(expectedExecutedFee)
+			expect(feeCollectorAfter - feeCollectorBefore).to.equal(expectedExecutedFee)
+
+			const [, hookFeeAmount] = await affiliateHook.getLastOpenFeeCall()
+			expect(hookFeeAmount).to.equal(expectedExecutedFee)
+		})
+
+		it("rejects enabling persistent instant-open accounting outside a transaction scope", async function () {
+			await expect(context.controlFacet.connect(context.signers.admin).setInstantOpenMode(true)).to.be.reverted
+			expect(await context.viewFacet.isCallFromInstantLayer()).to.equal(false)
+		})
+
+		it("clears an instant-open flag left in storage by an older build", async function () {
+			// The signer and the four mode flags share one storage word; instantOpenMode is its byte 23.
+			const slot = ethers.toBeHex(await scalarGetterSlot(context.viewFacet, "isCallFromInstantLayer", []), 32)
+			const word = BigInt(await ethers.provider.getStorage(context.diamond, slot))
+			await ethers.provider.send("hardhat_setStorageAt", [context.diamond, slot, ethers.toBeHex(word | (1n << 184n), 32)])
+			const account = accounts[0].accountAddress
+			// A stored flag selects atomic-open bookkeeping, which needs a live scope, so it blocks quote creation.
+			await expect(context.accountManager.connect(partyA1.signer)._call(account, [quoteCallData])).to.be.revertedWith("InstantOpen: No active scope")
+
+			await context.controlFacet.connect(context.signers.admin).setInstantOpenMode(false)
+
+			expect(BigInt(await ethers.provider.getStorage(context.diamond, slot))).to.equal(word)
+			await expect(context.accountManager.connect(partyA1.signer)._call(account, [quoteCallData])).to.not.be.reverted
+		})
 	})
 
 	// ──────────────────────────────────────────────────────────────────────────
@@ -451,6 +515,73 @@ export function shouldBehaveLikeInstantOpenMode(): void {
 	// ──────────────────────────────────────────────────────────────────────────
 
 	describe("Safety", function () {
+		for (const [includeLock, nativeContext] of [
+			[false, false],
+			[true, false],
+			[false, true],
+			[true, true],
+		]) {
+			it(`rejects an instant-open ${nativeContext ? "native" : "legacy"} template that ends after send${includeLock ? " and lock" : ""}`, async function () {
+				await context.instantLayer.setTransientContextEnabled(nativeContext)
+				const id = await context.instantLayer.getNextTemplateId()
+				await context.instantLayer.addTemplate("incomplete instant open", [
+					{ insertionPoints: [], sourceIndices: [], sourceOffsets: [] },
+					...(includeLock ? [{ insertionPoints: [0], sourceIndices: [0], sourceOffsets: [0] }] : []),
+				])
+				await context.instantLayer.setTemplateInstantOpenMode(id, true)
+				const account = accounts[0].accountAddress
+				const before = await context.viewFacet.allocatedBalanceOfPartyA(account)
+				const nextId = await context.viewFacetQuote.getNextQuoteId()
+				const send = createSignedOperation(
+					context.signers.admin.address,
+					symmioAddress,
+					quoteCallData,
+					{ addr: account, isPartyB: false },
+					0n,
+					deadline,
+				)
+				const ops = [send]
+				const signatures = ["0x"] // The executor is the delegated sendQuote signer.
+				if (includeLock) {
+					const partyB = await context.symmioPartyB.getAddress()
+					const lock = createSignedOperation(partyB, symmioAddress, lockQuoteCallData, { addr: partyB, isPartyB: true }, 0n, deadline)
+					ops.push(lock)
+					signatures.push(await signOperation(partyB1.signer, domain, types, lock))
+				}
+				await expect(
+					context.instantLayer.executeTemplate(
+						id,
+						ops,
+						signatures,
+						ops.map(() => []),
+						ops.map(() => []),
+					),
+				).to.be.revertedWith("InstantOpen: Unopened quotes")
+				expect(await context.viewFacetQuote.getNextQuoteId()).to.equal(nextId)
+				expect(await context.viewFacet.allocatedBalanceOfPartyA(account)).to.equal(before)
+				expect(await context.viewFacet.isCallFromInstantLayer()).to.equal(false)
+			})
+		}
+
+		it("rejects atomic locking of a quote whose pending bookkeeping was already recorded outside the scope", async function () {
+			const account = accounts[0].accountAddress
+			await context.accountManager.connect(partyA1.signer)._call(account, [quoteCallData])
+			const quoteId = await context.viewFacetQuote.getNextQuoteId()
+			const id = await context.instantLayer.getNextTemplateId()
+			await context.instantLayer.addTemplate("old pending quote", [{ insertionPoints: [], sourceIndices: [], sourceOffsets: [] }])
+			await context.instantLayer.setTemplateInstantOpenMode(id, true)
+			const partyB = await context.symmioPartyB.getAddress()
+			const callData = context.partyBQuoteActionsFacet.interface.encodeFunctionData("lockQuote", [quoteId, await getDummySingleUpnlSig(10n)])
+			const op = createSignedOperation(partyB, symmioAddress, callData, { addr: partyB, isPartyB: true }, 0n, deadline)
+			const signature = await signOperation(partyB1.signer, domain, types, op)
+			await expect(context.instantLayer.executeTemplate(id, [op], [signature], [[]], [[]])).to.be.revertedWithCustomError(
+				context.instantLayer,
+				"OperationFailed",
+			)
+			expect((await context.viewFacetQuote.getQuote(quoteId)).quoteStatus).to.equal(QuoteStatus.PENDING)
+			await expect(context.symmioPartyB.connect(partyA1.signer)._call([callData])).to.not.be.reverted
+		})
+
 		it("should clear instantOpenMode flag after template execution", async function () {
 			await context.instantLayer.setTemplateInstantOpenMode(templateId, true)
 			await executeSendLockOpen()

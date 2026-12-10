@@ -3,6 +3,7 @@ import { shouldBehaveLikeAccountFacet } from "../AccountFacet.behavior.js"
 import { shouldBehaveLikeAccountLayer } from "../AccountLayer.behavior.js"
 import { shouldBehaveLikeAccountLayerAffiliate } from "../AccountLayerAffiliate.behavior.js"
 import { shouldBehaveLikeAccountManager } from "../AccountManager.behavior.js"
+import { shouldBehaveLikeAggregateFundingRounding } from "../AggregateFundingRounding.behavior.js"
 import { shouldBehaveLikeAggregateViews } from "../AggregateViews.behavior.js"
 import { shouldBehaveLikeBridgeFacet } from "../BridgeFacet.behavior.js"
 import { shouldBehaveLikeCancelQuote } from "../CancelQuote.behavior.js"
@@ -18,9 +19,11 @@ import { shouldBehaveLikeFuzzTest } from "../FuzzTest.behavior.js"
 import { shouldBehaveLikeHooks } from "../Hooks.behavior.js"
 import { shouldBehaveLikeInstantLayer } from "../InstantLayer.behavior.js"
 import { shouldBehaveLikeLiquidationFacet } from "../LiquidationFacet.behavior.js"
+import { shouldBehaveLikeLiquidationUpnlRoundingAllowance } from "../LiquidationUpnlRoundingAllowance.behavior.js"
 import { shouldBehaveLikeLockQuote } from "../LockQuote.behavior.js"
 import { shouldBehaveLikeMigration } from "../Migration.behavior.js"
 import { shouldBehaveLikeMultiAccount } from "../MultiAccount.behavior.js"
+import { shouldBehaveLikeMuonReqIdLength } from "../MuonReqIdLength.behavior.js"
 import { shouldBehaveLikeOpenPosition } from "../OpenPosition.behavior.js"
 import { shouldBehaveLikePartyBBatchActionsFacet } from "../PartyBBatchActionsFacet.behavior.js"
 import { shouldBehaveLikePartyBEmergencyActionsFacet } from "../PartyBEmergencyActionsFacet.behavior.js"
@@ -79,6 +82,12 @@ describe("UnitTests", function () {
 		describe("Liquidation", async function () {
 			shouldBehaveLikeLiquidationFacet()
 		})
+		describe("LiquidationUpnlRoundingAllowance", async function () {
+			shouldBehaveLikeLiquidationUpnlRoundingAllowance()
+		})
+		describe("AggregateFundingRounding", async function () {
+			shouldBehaveLikeAggregateFundingRounding()
+		})
 
 		describe("FundingRate", async function () {
 			shouldBehaveLikeFundingRate()
@@ -110,6 +119,10 @@ describe("UnitTests", function () {
 
 		describe("Migration", async function () {
 			shouldBehaveLikeMigration()
+		})
+
+		describe("MuonReqIdLength", async function () {
+			shouldBehaveLikeMuonReqIdLength()
 		})
 
 		describe("Settlement", async function () {

@@ -6,10 +6,11 @@ pragma solidity >=0.8.18;
 
 import { LibMuonPartyBBatchActions } from "../../libraries/muon/LibMuonPartyBBatchActions.sol";
 import { LibSolvency } from "../../libraries/LibSolvency.sol";
+import { LibSolverFee } from "../../libraries/LibSolverFee.sol";
 import { LibPartyBPositionsActions } from "../../libraries/LibPartyBPositionsActions.sol";
-import { QuoteStorage, Quote, PositionType, OrderType, QuoteStatus, LockedValues } from "../../storages/QuoteStorage.sol";
+import { LibPartyBState } from "../../libraries/extensions/LibPartyBState.sol";
+import { QuoteStorage, Quote, QuoteStatus, LockedValues } from "../../storages/QuoteStorage.sol";
 import { AccountStorage } from "../../storages/AccountStorage.sol";
-import { ClearingHouseStorage } from "../../storages/ClearingHouseStorage.sol";
 import { TradingModeStorage } from "../../storages/TradingModeStorage.sol";
 import { LibConnections } from "../../libraries/LibConnections.sol";
 import { GlobalAppStorage } from "../../storages/GlobalAppStorage.sol";
@@ -24,14 +25,9 @@ import { LibSendQuoteEvents } from "../../libraries/LibSendQuoteEvents.sol";
 import { MuonFunction } from "../../interfaces/IMuonSignatureVerifier.sol";
 
 library PartyBBatchActionsFacetImpl {
+	error SymbolNotAllowedForPartyA();
 	using LockedValuesOps for LockedValues;
-
-	// NOTE: Solidity v0.8.18 doesn't support emitting events via qualified identifiers
-	// like `emit IPartiesEvents.OpenPosition(...)`. To keep event signatures consistent
-	// with `IPartiesEvents`, we redeclare the required events here and emit them unqualified.
-	event AcceptCancelRequest(uint256 quoteId, QuoteStatus quoteStatus);
-	event OpenPosition(uint256 quoteId, address partyA, address partyB, uint256 filledAmount, uint256 openedPrice); // for backward compatibility
-	event OpenPosition(uint256 quoteId, address partyA, address partyB, uint256 filledAmount, uint256 openedPrice, LockedValues lockedValues);
+	using LibPartyBState for address;
 
 	/// @notice Opens multiple positions in a single transaction with shared solvency verification
 	function openPositions(
@@ -44,6 +40,7 @@ library PartyBBatchActionsFacetImpl {
 		GlobalAppStorage.Layout storage appLayout = GlobalAppStorage.layout();
 		MAStorage.Layout storage maLayout = MAStorage.layout();
 		QuoteStorage.Layout storage quoteLayout = QuoteStorage.layout();
+		address signer = LibSigner.getSigner();
 
 		require(
 			quoteIds.length == filledAmounts.length && quoteIds.length == openedPrices.length && quoteIds.length > 0,
@@ -51,16 +48,18 @@ library PartyBBatchActionsFacetImpl {
 		);
 
 		Quote storage firstQuote = quoteLayout.quotes[quoteIds[0]];
-		bool requireMuonAndSolvencyChecks = (TradingModeStorage.layout().bindState[firstQuote.partyA].partyB != LibSigner.getSigner() ||
-			!TradingModeStorage.layout().isPartyBBindable[LibSigner.getSigner()]);
+		bool requireMuonAndSolvencyChecks = (TradingModeStorage.layout().bindState[firstQuote.partyA].partyB != signer ||
+			!TradingModeStorage.layout().isPartyBBindable[signer]);
 
 		// Check symbol restrictions for all quotes
 		for (uint256 i = 0; i < quoteIds.length; i++) {
 			Quote storage quote = quoteLayout.quotes[quoteIds[i]];
+			require(maLayout.affiliateStatus[quote.affiliate] || quote.affiliate == address(0), "PartyBFacet: Invalid affiliate");
 			require(
-				LibConnections.isSymbolAllowedForPartyA(quote.partyA, quote.symbolId),
-				"PartyBFacet: Symbol not allowed due to connection restrictions"
+				quote.affiliate == address(0) || appLayout.affiliateShutdownTime[quote.affiliate] == 0,
+				"PartyBFacet: Affiliate shutdown scheduled"
 			);
+			if (!LibConnections.isSymbolAllowedForPartyA(quote.partyA, quote.symbolId)) revert SymbolNotAllowedForPartyA();
 		}
 
 		// PartyB open positions not paused for this specific PartyB
@@ -76,23 +75,19 @@ library PartyBBatchActionsFacetImpl {
 
 		// Solvency checks
 		require(!maLayout.liquidationStatus[firstQuote.partyA], "PartyBFacet: PartyA isn't solvent");
-		require(!maLayout.partyBLiquidationStatus[firstQuote.partyB][firstQuote.partyA], "PartyBFacet: PartyB isn't solvent");
-		require(
-			!ClearingHouseStorage.layout().crossLiquidationDetails[firstQuote.partyB].inProgress,
-			"PartyBFacet: PartyB is in cross liquidation process"
-		);
+		firstQuote.partyB.requireNotLiquidating(firstQuote.partyA);
 
 		if (requireMuonAndSolvencyChecks) {
 			// Verify the upnl and prices
 			LibMuonPartyBBatchActions.verifyPairUpnlAndPrices(upnlSig, firstQuote.partyB, firstQuote.partyA, quoteIds, MuonFunction.Trading);
 		}
 
-		LibAccount.increaseBothNonces(firstQuote.partyB, firstQuote.partyA);
+		LibAccount.increaseBothUpnlCounters(firstQuote.partyB, firstQuote.partyA);
 
 		for (uint256 i = 0; i < quoteIds.length; i++) {
 			uint256 quoteId = quoteIds[i];
 			Quote storage quote = quoteLayout.quotes[quoteId];
-			require(quote.partyB == LibSigner.getSigner(), "PartyBFacet: Sender should be the partyB");
+			require(quote.partyB == signer, "PartyBFacet: Sender should be the partyB");
 			require(firstQuote.partyA == quote.partyA, "PartyBFacet: All positions should belong to one partyA");
 			uint256 newId = LibPartyBPositionsActions.openPosition(quoteId, filledAmounts[i], openedPrices[i]);
 			if (quote.quoteStatus == QuoteStatus.OPENED) {
@@ -100,8 +95,7 @@ library PartyBBatchActionsFacetImpl {
 			}
 			// Emitting events here in the impl is against our standards in these contracts,
 			// but given that this contract is getting too large and we can't return the ids, we are allowing it here.
-			emit LibPartiesEvents.OpenPosition(quoteIds[i], quote.partyA, quote.partyB, filledAmounts[i], openedPrices[i]);
-			emit LibPartiesEvents.OpenPosition(quoteIds[i], quote.partyA, quote.partyB, filledAmounts[i], openedPrices[i], quote.lockedValues);
+			LibPartiesEvents.emitOpenPosition(quote, quoteIds[i], filledAmounts[i], openedPrices[i]);
 			if (newId != 0) {
 				Quote storage newQuote = QuoteStorage.layout().quotes[newId];
 				if (newQuote.quoteStatus == QuoteStatus.PENDING) {
@@ -123,6 +117,7 @@ library PartyBBatchActionsFacetImpl {
 							tradingFee: newQuote.tradingFee,
 							deadline: newQuote.deadline,
 							affiliate: newQuote.affiliate,
+							solverFeeCaps: LibSolverFee.caps(QuoteStorage.layout().solverFeeStates[newId]),
 							data: newQuote.data
 						})
 					);
@@ -132,7 +127,7 @@ library PartyBBatchActionsFacetImpl {
 			}
 		}
 		if (requireMuonAndSolvencyChecks) {
-			LibSolvency.isSolventAfterOpenPosition(
+			LibSolvency.requireSolventAfterOpenPosition(
 				quoteIds,
 				filledAmounts,
 				upnlSig.prices,
@@ -153,6 +148,7 @@ library PartyBBatchActionsFacetImpl {
 	) internal returns (QuoteStatus[] memory quoteStatuses, uint256[] memory closeIds) {
 		MAStorage.Layout storage maLayout = MAStorage.layout();
 		QuoteStorage.Layout storage quoteLayout = QuoteStorage.layout();
+		address signer = LibSigner.getSigner();
 
 		require(
 			quoteIds.length == filledAmounts.length && quoteIds.length == closedPrices.length && quoteIds.length > 0,
@@ -162,13 +158,13 @@ library PartyBBatchActionsFacetImpl {
 		Quote storage firstQuote = quoteLayout.quotes[quoteIds[0]];
 		address firstQuotePartyA = firstQuote.partyA;
 		address firstQuotePartyB = firstQuote.partyB;
-		bool requireMuonAndSolvencyChecks = (TradingModeStorage.layout().bindState[firstQuote.partyA].partyB != LibSigner.getSigner() ||
-			!TradingModeStorage.layout().isPartyBBindable[LibSigner.getSigner()]);
+		bool requireMuonAndSolvencyChecks = (TradingModeStorage.layout().bindState[firstQuote.partyA].partyB != signer ||
+			!TradingModeStorage.layout().isPartyBBindable[signer]);
 
 		if (requireMuonAndSolvencyChecks) {
 			// Verify the upnl and prices
 			LibMuonPartyBBatchActions.verifyPairUpnlAndPrices(upnlSig, firstQuotePartyB, firstQuotePartyA, quoteIds, MuonFunction.Trading);
-			LibSolvency.isSolventAfterClosePosition(
+			LibSolvency.requireSolventAfterClosePosition(
 				quoteIds,
 				filledAmounts,
 				closedPrices,
@@ -182,13 +178,9 @@ library PartyBBatchActionsFacetImpl {
 
 		// Solvency checks
 		require(!maLayout.liquidationStatus[firstQuotePartyA], "PartyBFacet: PartyA isn't solvent");
-		require(!maLayout.partyBLiquidationStatus[firstQuotePartyB][firstQuotePartyA], "PartyBFacet: PartyB isn't solvent");
-		require(
-			!ClearingHouseStorage.layout().crossLiquidationDetails[firstQuotePartyB].inProgress,
-			"PartyBFacet: PartyB is in cross liquidation process"
-		);
+		firstQuotePartyB.requireNotLiquidating(firstQuotePartyA);
 
-		LibAccount.increaseBothNonces(firstQuotePartyB, firstQuotePartyA);
+		LibAccount.increaseBothUpnlCounters(firstQuotePartyB, firstQuotePartyA);
 
 		quoteStatuses = new QuoteStatus[](quoteIds.length);
 		closeIds = new uint256[](quoteIds.length);
@@ -197,9 +189,8 @@ library PartyBBatchActionsFacetImpl {
 			uint256 quoteId = quoteIds[i];
 			Quote storage quote = quoteLayout.quotes[quoteId];
 
-			require(quote.partyB == firstQuotePartyB, "PartyBBatchActionsFacet: All positions must have same partyB");
 			require(quote.partyA == firstQuotePartyA, "PartyBBatchActionsFacet: All positions must have same partyA");
-			require(quote.partyB == LibSigner.getSigner(), "PartyBFacet: Sender should be the partyB");
+			require(quote.partyB == signer, "PartyBFacet: Sender should be the partyB");
 			LibPartyBPositionsActions.fillCloseRequest(quoteId, filledAmounts[i], closedPrices[i]);
 			quoteStatuses[i] = quote.quoteStatus;
 			closeIds[i] = quoteLayout.closeIds[quoteId];

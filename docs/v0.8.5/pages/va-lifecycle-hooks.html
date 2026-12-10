@@ -1,0 +1,366 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="description" content="The SymmioHookFacet on the AccountLayer diamond implements these hooks:" />
+		<title>Virtual Account Lifecycle Hooks - Symmio Core v0.8.5</title>
+		<link rel="icon" type="image/svg+xml" href="../../v0.8.6/assets/symmio-mark.svg" />
+		<script>
+			// Applied before first paint so a saved light preference does not flash dark.
+			try {
+				if (localStorage.getItem("v086-docs-theme") === "light") document.documentElement.dataset.theme = "light";
+			} catch (_error) {}
+		</script>
+		<link rel="stylesheet" href="../../v0.8.6/assets/v086-docs.css" />
+		<link rel="stylesheet" href="../../assets/docs-portal.css" />
+		<script src="../../v0.8.6/assets/v086-docs.js" defer></script>
+		<script src="../../assets/docs-portal.js" defer></script>
+	</head>
+	<body class="doc-page" data-version="0.8.5">
+		<a class="skip-link" href="#full-document">Skip to document</a>
+
+		<header class="docs-header">
+			<div class="doc-topbar">
+				<nav class="docs-trail" aria-label="Breadcrumb">
+					<a class="brand" href="../../index.html"
+						><span class="brand-mark" aria-hidden="true"></span><span class="brand-name">Symmio Core</span></a
+					>
+					<span class="trail-sep" aria-hidden="true">/</span>
+					<a class="trail-link" href="../index.html">v0.8.5</a>
+				</nav>
+				<nav class="top-actions" aria-label="Page actions">
+					<button class="button ghost" type="button" data-theme-toggle aria-label="Toggle color theme">Theme</button>
+				</nav>
+			</div>
+		</header>
+
+		<div class="reader-shell">
+			<div class="rail-sections-source" data-rail-sections hidden>
+				<a class="toc-link level-2" href="#doc-va-lifecycle-hooks-hook-entry-points">Hook Entry Points</a>
+				<a class="toc-link level-2" href="#doc-va-lifecycle-hooks-core-logic">Core Logic</a>
+				<a class="toc-link level-3" href="#doc-va-lifecycle-hooks-partial-close-detection">Partial Close Detection</a>
+				<a class="toc-link level-3" href="#doc-va-lifecycle-hooks-deletion-deferral">Deletion Deferral</a>
+				<a class="toc-link level-2" href="#doc-va-lifecycle-hooks-normal-flows">Normal Flows</a>
+				<a class="toc-link level-3" href="#doc-va-lifecycle-hooks-full-close-fillcloserequest">Full Close (fillCloseRequest)</a>
+				<a class="toc-link level-3" href="#doc-va-lifecycle-hooks-partial-close-fillcloserequest-with-partial-fill"
+					>Partial Close (fillCloseRequest with partial fill)</a
+				>
+				<a class="toc-link level-3" href="#doc-va-lifecycle-hooks-cancel-quote-requesttocancelquote-acceptcancelrequest-expirequote"
+					>Cancel Quote (requestToCancelQuote, acceptCancelRequest, expireQuote)</a
+				>
+				<a class="toc-link level-3" href="#doc-va-lifecycle-hooks-force-cancel-quote-forcecancelquote"
+					>Force Cancel Quote (forceCancelQuote)</a
+				>
+				<a class="toc-link level-3" href="#doc-va-lifecycle-hooks-force-close-finalizeforceclose">Force Close (finalizeForceClose)</a>
+				<a class="toc-link level-2" href="#doc-va-lifecycle-hooks-liquidation-flows">Liquidation Flows</a>
+				<a class="toc-link level-3" href="#doc-va-lifecycle-hooks-partya-normal-liquidation">PartyA Normal Liquidation</a>
+				<a class="toc-link level-3" href="#doc-va-lifecycle-hooks-clearinghouse-partya-takeover">ClearingHouse PartyA Takeover</a>
+				<a class="toc-link level-3" href="#doc-va-lifecycle-hooks-clearinghouse-cross-partyb-liquidation"
+					>ClearingHouse Cross PartyB Liquidation</a
+				>
+				<a class="toc-link level-3" href="#doc-va-lifecycle-hooks-isolated-partyb-liquidation">Isolated PartyB Liquidation</a>
+				<a class="toc-link level-2" href="#doc-va-lifecycle-hooks-hook-firing-order">Hook Firing Order</a>
+			</div>
+			<main class="reader-main">
+				<header class="reader-hero">
+					<div class="reader-title-row">
+						<div>
+							<h1>Virtual Account Lifecycle Hooks</h1>
+							<p class="hero-copy">
+								Virtual Accounts (VAs) are deterministic addresses managed by the AccountLayer that act as <code>partyA</code> on
+								Symmio Core. When the AccountLayer is registered as a
+								<strong>system hook</strong> (<code>affiliateHooks[address(0)]</code>) on Symmio Core, it receives callbacks on
+								position lifecycle events to automatically clean up VAs when their quotes are fully resolved.
+							</p>
+						</div>
+					</div>
+				</header>
+				<article class="doc-article" id="full-document">
+					<h2 id="doc-va-lifecycle-hooks-hook-entry-points">Hook Entry Points</h2>
+					<p>The <code>SymmioHookFacet</code> on the AccountLayer diamond implements these hooks:</p>
+					<table>
+						<thead>
+							<tr>
+								<th>Hook</th>
+								<th>Fired When</th>
+								<th>Action</th>
+							</tr>
+						</thead>
+						<tbody>
+							<tr>
+								<td><code>onOpenPosition</code></td>
+								<td>Position opened</td>
+								<td>No-op</td>
+							</tr>
+							<tr>
+								<td><code>onClosePosition</code></td>
+								<td>Position closed (full or partial)</td>
+								<td>Remove quoteId from VA if full close; attempt deletion</td>
+							</tr>
+							<tr>
+								<td><code>onCancelQuote</code></td>
+								<td>Quote cancelled/expired/liquidated</td>
+								<td>Remove quoteId from VA; attempt deletion</td>
+							</tr>
+							<tr>
+								<td><code>onFeeCharged</code></td>
+								<td>Fee charged</td>
+								<td>No-op</td>
+							</tr>
+							<tr>
+								<td><code>onLiquidationSettled</code></td>
+								<td>Liquidation fully settled</td>
+								<td>Attempt deferred VA deletion</td>
+							</tr>
+						</tbody>
+					</table>
+					<h2 id="doc-va-lifecycle-hooks-core-logic">Core Logic</h2>
+					<h3 id="doc-va-lifecycle-hooks-partial-close-detection">Partial Close Detection</h3>
+					<p><code>_removeQuoteFromAccount(quoteId, partyA, partyB)</code> compares core state with VA tracked state:</p>
+					<pre><code>coreTotal = partyAPositionsCount(partyA) + getPartyAPendingQuotes(partyA).length
+</code></pre>
+					<ul>
+						<li>
+							If <code>coreTotal &lt; vData.quoteIds.length()</code> — a quote was fully resolved (closed/cancelled/liquidated), so the
+							quoteId is removed from the VA's tracking set.
+						</li>
+						<li>
+							If <code>coreTotal &gt;= vData.quoteIds.length()</code> — this is a partial close; the position is still open, so the
+							quoteId is kept.
+						</li>
+					</ul>
+					<h3 id="doc-va-lifecycle-hooks-deletion-deferral">Deletion Deferral</h3>
+					<p>
+						<code>_tryDeleteVirtualAccount(partyA, partyB)</code> first requires an existing VA with no tracked quotes, then checks the
+						following liquidation guards:
+					</p>
+					<table>
+						<thead>
+							<tr>
+								<th>Check</th>
+								<th>Protects Against</th>
+								<th>Cleared By</th>
+								<th>Recovery Hook</th>
+							</tr>
+						</thead>
+						<tbody>
+							<tr>
+								<td><code>isPartyALiquidated(partyA)</code></td>
+								<td>Premature deletion during partyA liquidation (reimbursement not yet credited)</td>
+								<td><code>settlePartyALiquidation</code> clears <code>liquidationStatus</code></td>
+								<td><code>onLiquidationSettled</code></td>
+							</tr>
+							<tr>
+								<td><code>isPartyATakeoverInProgress(partyA)</code></td>
+								<td>Premature deletion during CH takeover (funds not yet distributed)</td>
+								<td><code>settlePartyATakeover</code> clears <code>inProgress</code></td>
+								<td><code>onLiquidationSettled</code></td>
+							</tr>
+							<tr>
+								<td><code>getPartyBCrossLiquidationStatus(partyB)</code></td>
+								<td>Premature deletion during cross partyB liq (funds not yet distributed)</td>
+								<td><code>settleCrossPartyBLiquidation</code> clears <code>inProgress</code></td>
+								<td><code>onLiquidationSettled</code> (passes <code>address(0)</code>, skipping this check)</td>
+							</tr>
+							<tr>
+								<td>Active entries in <code>vaPendingCrossLiqPartyBs[partyA]</code></td>
+								<td>A previous cross-liquidation share is still pending when a later hook names another PartyB</td>
+								<td>Completed entries are removed during retry; <code>onLiquidationSettled</code> clears the remembered set</td>
+								<td>Only call the settlement hook after all relevant VA shares have been credited</td>
+							</tr>
+						</tbody>
+					</table>
+					<p>
+						The current <code>partyB</code> comes from <code>onClosePosition</code> or <code>onCancelQuote</code>. A cross-liquidating
+						counterparty is also recorded in the VA's remembered set, so later hooks from another solver cannot bypass that deferral.
+						<code>onLiquidationSettled</code> clears the entire remembered set and retries with <code>address(0)</code>, skipping the
+						current-PartyB check. For ClearingHouse batches, the trusted operator must ensure the VA's relevant distributions are complete
+						before invoking that hook; the source does not verify that payment condition.
+					</p>
+					<h2 id="doc-va-lifecycle-hooks-normal-flows">Normal Flows</h2>
+					<h3 id="doc-va-lifecycle-hooks-full-close-fillcloserequest">Full Close (<code>fillCloseRequest</code>)</h3>
+					<ol>
+						<li>
+							<code>LibQuoteClose.closeQuote()</code> removes position from <code>partyAPositionsCount</code>
+							<strong>before</strong> firing hook
+						</li>
+						<li><code>onClosePosition</code> fires — <code>coreTotal &lt; quoteIds.length()</code> — quoteId removed</li>
+						<li>If last quoteId: <code>_tryDeleteVirtualAccount</code> — no liquidation active — <strong>VA deleted</strong></li>
+					</ol>
+					<h3 id="doc-va-lifecycle-hooks-partial-close-fillcloserequest-with-partial-fill">
+						Partial Close (<code>fillCloseRequest</code> with partial fill)
+					</h3>
+					<ol>
+						<li>Position stays open; <code>partyAPositionsCount</code> unchanged</li>
+						<li><code>onClosePosition</code> fires — <code>coreTotal &gt;= quoteIds.length()</code> — quoteId <strong>kept</strong></li>
+						<li>VA persists until full close</li>
+					</ol>
+					<h3 id="doc-va-lifecycle-hooks-cancel-quote-requesttocancelquote-acceptcancelrequest-expirequote">
+						Cancel Quote (<code>requestToCancelQuote</code>, <code>acceptCancelRequest</code>, <code>expireQuote</code>)
+					</h3>
+					<ol>
+						<li>Quote removed from <code>partyAPendingQuotes</code> <strong>before</strong> hook fires</li>
+						<li><code>onCancelQuote</code> fires — <code>coreTotal &lt; quoteIds.length()</code> — quoteId removed</li>
+						<li>If last quoteId: <strong>VA deleted</strong></li>
+					</ol>
+					<h3 id="doc-va-lifecycle-hooks-force-cancel-quote-forcecancelquote">Force Cancel Quote (<code>forceCancelQuote</code>)</h3>
+					<ol>
+						<li>Quote removed from pending via <code>removeFromPendingQuotes</code> <strong>before</strong> hook fires</li>
+						<li><code>onCancelQuote</code> fires — quoteId removed</li>
+						<li>If last quoteId: <strong>VA deleted</strong></li>
+					</ol>
+					<h3 id="doc-va-lifecycle-hooks-force-close-finalizeforceclose">Force Close (<code>finalizeForceClose</code>)</h3>
+					<p>
+						When force close succeeds through the solvent or reserve-sufficient branch, it uses <code>LibQuoteClose.closeQuote</code> for
+						the requested quantity. A partial quantity keeps the VA tracked. In isolated mode, insufficient reserve instead starts PartyB
+						liquidation without closing the quote there; cleanup follows the later position-liquidation calls.
+					</p>
+					<h2 id="doc-va-lifecycle-hooks-liquidation-flows">Liquidation Flows</h2>
+					<h3 id="doc-va-lifecycle-hooks-partya-normal-liquidation">PartyA Normal Liquidation</h3>
+					<p><strong>Trigger:</strong> VA becomes insolvent.</p>
+					<ol>
+						<li>
+							<strong><code>liquidatePartyA(partyA, sig)</code></strong> — sets <code>liquidationStatus[partyA] = true</code>
+						</li>
+						<li>
+							<strong><code>setSymbolsPrice(partyA, sig)</code></strong> — sets liquidation prices per symbol
+						</li>
+						<li>
+							<strong><code>liquidatePendingPositionsPartyA(partyA)</code></strong> — loops backward through pending quotes. For each
+							quote it releases fees/state, pops that quote, then immediately fires <code>onCancelQuote</code>. Remaining pending
+							entries still exist during earlier callbacks; the pending locked total is zeroed after the loop. VA quote IDs are removed,
+							but <code>isPartyALiquidated = true</code> keeps deletion <strong>deferred</strong>.
+						</li>
+						<li>
+							<strong><code>liquidatePositionsPartyA(partyA, quoteIds)</code></strong> — liquidates open positions (paginated) - Removes
+							from open positions, decrements <code>partyAPositionsCount</code> - Fires <code>onClosePosition</code> per quote
+							<strong>after</strong> state update — quoteIds removed from VA - <code>_tryDeleteVirtualAccount</code> --
+							<code>isPartyALiquidated = true</code> — <strong>deferred</strong>
+						</li>
+						<li>
+							<strong><code>settlePartyALiquidation(partyA, partyBs)</code></strong> — settles funds (paginated across partyBs) - When
+							fully settled: <code>liquidationStatus[partyA] = false</code> - Fires <code>onLiquidationSettled(partyA)</code> --
+							<code>isPartyALiquidated = false</code> — <strong>VA deleted</strong>
+						</li>
+					</ol>
+					<p>
+						<strong>Fund flow:</strong> <code>NORMAL</code> settlement returns reimbursement to <code>allocatedBalances[VA]</code>.
+						<code>LATE</code>/<code>OVERDUE</code> put it in <code>liquidationEscrow[VA]</code> for later ClearingHouse distribution.
+						Deferred balance returns to VA allocation in all types. Cleanup uses <code>zeroUpnlDeallocate</code> and
+						<code>internalTransferToBalance</code> to sweep actual free/allocated funds to the parent; it does not sweep the separate
+						escrow.
+					</p>
+					<h3 id="doc-va-lifecycle-hooks-clearinghouse-partya-takeover">ClearingHouse PartyA Takeover</h3>
+					<p><strong>Trigger:</strong> ClearingHouse takes over a partyA's liquidation.</p>
+					<ol>
+						<li>
+							<strong><code>takeoverPartyALiquidation(partyA)</code></strong> — sets
+							<code>partyATakeoverDetails[partyA].inProgress = true</code>
+						</li>
+						<li>
+							<strong><code>liquidatePendingPositionsForClearingHouse(partyA, [])</code></strong> — takeover path - Collects quoteIds,
+							<code>delete partyAPendingQuotes[partyA]</code> - Fires <code>onCancelQuote</code> per quote <strong>after</strong> delete
+							-- quoteIds removed - <code>_tryDeleteVirtualAccount</code> — <code>isPartyATakeoverInProgress = true</code> --
+							<strong>deferred</strong>
+						</li>
+						<li>
+							<strong><code>liquidatePositionsForClearingHouse(partyA, quoteIds, prices)</code></strong> — takeover path - Fires
+							<code>onClosePosition</code> per quote after state update — quoteIds removed - <code>_tryDeleteVirtualAccount</code> --
+							<code>isPartyATakeoverInProgress = true</code> — <strong>deferred</strong>
+						</li>
+						<li>
+							<strong><code>distributeForClearingHouse(partyA, ...)</code></strong> — credits the still-liquidating VA's
+							<code>partyAReimbursement[VA]</code>. Final takeover settlement releases it to allocation before the cleanup hook.
+						</li>
+						<li>
+							<strong><code>settlePartyATakeover(partyA, settledPartyBs)</code></strong> — clears takeover state -
+							<code>inProgress = false</code> - Fires <code>onLiquidationSettled(partyA)</code> — <strong>VA deleted</strong>
+						</li>
+					</ol>
+					<h3 id="doc-va-lifecycle-hooks-clearinghouse-cross-partyb-liquidation">ClearingHouse Cross PartyB Liquidation</h3>
+					<p><strong>Trigger:</strong> A cross partyB becomes insolvent across all its partyAs.</p>
+					<ol>
+						<li>
+							<strong><code>liquidateCrossPartyB(partyB, liquidationId, upnl, timestamp)</code></strong> — sets
+							<code>crossLiquidationDetails[partyB].inProgress = true</code>
+						</li>
+						<li>
+							<strong><code>liquidatePendingPositionsForClearingHouse(partyB, [va1, va2, ...])</code></strong> — cross path - Per
+							partyA: swap-and-pop loop, fires <code>onCancelQuote</code> <strong>after</strong> pop — quoteIds removed -
+							<code>_tryDeleteVirtualAccount(partyA, partyB)</code> — <code>getPartyBCrossLiquidationStatus(partyB) = true</code> --
+							<strong>deferred</strong>
+						</li>
+						<li>
+							<strong><code>liquidatePositionsForClearingHouse(partyB, quoteIds, prices)</code></strong> — cross path - Fires
+							<code>onClosePosition</code> per quote after state update — quoteIds removed -
+							<code>_tryDeleteVirtualAccount(partyA, partyB)</code> — cross liq still active — <strong>deferred</strong>
+						</li>
+						<li>
+							<strong><code>distributeForClearingHouse(partyB, [va1, ...], ...)</code></strong> — distributes from
+							<code>deallocatedPool</code> — credits <code>allocatedBalances[VA]</code> for a healthy VA, or
+							<code>partyAReimbursement[VA]</code> if it is also liquidating.
+						</li>
+						<li>
+							<strong><code>settleCrossPartyBLiquidation(partyB, [va1], false)</code></strong> — partial settlement (pagination) - Fires
+							<code>onLiquidationSettled(va1)</code> with <code>address(0)</code> — skips cross check -- <strong>VA1 deleted</strong> -
+							<code>inProgress</code> still <code>true</code> (no finalize)
+						</li>
+						<li>
+							<strong><code>settleCrossPartyBLiquidation(partyB, [va2], true)</code></strong> — final batch - Fires
+							<code>onLiquidationSettled(va2)</code> — <strong>VA2 deleted</strong> - <code>inProgress = false</code> (finalize clears
+							it)
+						</li>
+					</ol>
+					<p>
+						<strong>Operator ordering:</strong> <code>onLiquidationSettled</code> clears remembered cross deferrals and retries with
+						<code>address(0)</code>. The ClearingHouse supplies the PartyA list; a <code>finalize = false</code> batch does not check that
+						those VAs were paid. The trusted operator must finish each listed VA's relevant distributions first. Deletion still requires
+						its tracked quote set to be empty and its PartyA liquidation/takeover flags to be clear.
+					</p>
+					<h3 id="doc-va-lifecycle-hooks-isolated-partyb-liquidation">Isolated PartyB Liquidation</h3>
+					<p><strong>Trigger:</strong> PartyB becomes insolvent against a specific partyA (VA).</p>
+					<ol>
+						<li>
+							<strong><code>liquidatePartyB(partyB, partyA)</code></strong> — <code>LibLiquidation.liquidatePartyB</code> - Cancels
+							pending quotes (swap-and-pop), collects quoteIds - Transfers partyB's allocated balance to partyA:
+							<code>allocatedBalances[VA] += value</code> - <code>delete partyBPendingQuotes</code>, zeroes partyB balances, increments
+							nonce - Fires <code>onCancelQuote</code> per quote <strong>after</strong> all state changes — quoteIds removed -
+							<code>_tryDeleteVirtualAccount(partyA, partyB)</code> — partyA NOT liquidated, partyB NOT cross — checks pass - If VA has
+							open positions: <code>quoteIds.length() != 0</code> — not deleted yet
+						</li>
+						<li>
+							<strong><code>liquidatePositionsPartyB(partyB, partyA, priceSig)</code></strong> — closes open positions - Per quote:
+							removes the position at the liquidation price and fires <code>onClosePosition</code> after state update — quoteIds removed
+							- When last quoteId removed: <code>_tryDeleteVirtualAccount</code> — <strong>VA deleted immediately</strong>
+						</li>
+					</ol>
+					<p>
+						<strong>No deferral for this isolated counterparty:</strong> PartyA is not liquidated and this PartyB is not cross-mode.
+						Deletion can proceed when all quotes are resolved, unless an earlier cross-liquidating counterparty remains in the VA's
+						remembered set or another cleanup guard is active.
+					</p>
+					<p>
+						<strong>No separate settlement hook for isolated PartyB:</strong> <code>liquidatePartyB</code> transfers the remaining PartyB
+						allocation to PartyA at initiation. Later position calls close state and pay per-position liquidator fees; they do not
+						transfer each quote's PNL anew. There is no deferred distribution phase for this isolated flow.
+					</p>
+					<h2 id="doc-va-lifecycle-hooks-hook-firing-order">Hook Firing Order</h2>
+					<p>
+						A quote-removal hook must observe the quote <strong>after</strong> its pending/open tracking was removed, so
+						<code>_removeQuoteFromAccount</code> can compare the current <code>coreTotal</code> with <code>vData.quoteIds.length()</code>.
+						Some paths fire per quote and others after a batch; a hook does not imply that later settlement or every batch update is
+						complete.
+					</p>
+					<p>
+						In v0.8.5, <code>liquidatePendingPositionsPartyA</code> fires after each pop. The cross-PartyB ClearingHouse path fires after
+						its per-PartyA swap/pop loop; takeover fires after deleting the full pending array.
+						<code>LibLiquidation.liquidatePartyB</code> fires cancellation hooks after its balance updates and pending-array cleanup.
+					</p>
+				</article>
+			</main>
+		</div>
+
+		<footer class="site-footer"><span>Symmio Core v0.8.5 documentation.</span></footer>
+	</body>
+</html>

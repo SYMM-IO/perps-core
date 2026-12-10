@@ -5,6 +5,7 @@
 pragma solidity >=0.8.18;
 
 import { MuonStorage, SettlementSig } from "../../storages/MuonStorage.sol";
+import { LibMuonVerifier } from "../../../helpers/verification/LibMuonVerifier.sol";
 import { AccountStorage } from "../../storages/AccountStorage.sol";
 import { QuoteStorage } from "../../storages/QuoteStorage.sol";
 import { LibMuon } from "./LibMuon.sol";
@@ -15,23 +16,22 @@ library LibMuonSettlement {
 	/// @notice Verifies a settlement signature for non-cross partyB mode UPNL settlement.
 	function verifySettlement(SettlementSig memory settleSig, address partyA, MuonFunction func) internal view {
 		MuonStorage.Layout storage muonLayout = MuonStorage.layout();
+		LibMuonVerifier.requireValidReqId(settleSig.reqId);
 		// == SignatureCheck( ==
-		require(block.timestamp <= settleSig.timestamp + muonLayout.upnlValidTime, "LibMuon: Expired signature");
+		LibMuon.verifyUpnlTimestamp(settleSig.timestamp, func);
 		// == ) ==
 		bytes memory encodedData;
 		uint256[] memory nonces = new uint256[](settleSig.quotesSettlementsData.length);
+		QuoteStorage.Layout storage quoteLayout = QuoteStorage.layout();
 		for (uint256 i = 0; i < settleSig.quotesSettlementsData.length; i++) {
+			uint256 quoteId = settleSig.quotesSettlementsData[i].quoteId;
 			// Get Party B nonce for Standard Account Mode only as it is called for settlement in non cross partyB mode
-			nonces[i] = LibAccount.getPartyBSignatureNonce(
-				QuoteStorage.layout().quotes[settleSig.quotesSettlementsData[i].quoteId].partyB,
-				partyA,
-				false
-			);
+			nonces[i] = LibAccount.getPartyBSignatureUpnlCounter(quoteLayout.quotes[quoteId].partyB, partyA, false);
 
 			// Encode the settlement data
 			encodedData = abi.encodePacked(
 				encodedData, // Append the previously encoded data
-				settleSig.quotesSettlementsData[i].quoteId,
+				quoteId,
 				settleSig.quotesSettlementsData[i].currentPrice,
 				settleSig.quotesSettlementsData[i].partyBUpnlIndex
 			);
@@ -43,7 +43,7 @@ library LibMuonSettlement {
 				address(this),
 				"verifySettlement",
 				nonces,
-				AccountStorage.layout().partyANonces[partyA],
+				AccountStorage.layout().partyAUpnlCounters[partyA],
 				encodedData,
 				settleSig.upnlPartyBs,
 				settleSig.upnlPartyA,
